@@ -1,1 +1,82 @@
+@import "@fontsource/atkinson-hyperlegible/400.css";
+@import "@fontsource/atkinson-hyperlegible/700.css";
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Atkinson Hyperlegible", system-ui, sans-serif;
+  --color-paper: #e8edf1;
+  --color-sheet: #f7f9fb;
+  --color-ink: #1b2a41;
+  --color-muted: #5b6b80;
+  --color-line: #c5d0da;
+  --color-stamp: #b3122e;
+  --color-ok: #2e7d4f;
+  --color-guard: #c98a00;
+  --color-inspect: #1f64a8;
+}
+
+html {
+  font-size: 18px;
+}
+
+@media (min-width: 1600px) {
+  html {
+    font-size: 20px;
+  }
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+/* The one orchestrated motion: a stamp pressed onto the sheet when a verdict lands. */
+@keyframes press {
+  0% {
+    transform: scale(1.5) rotate(var(--tilt, -4deg));
+  }
+  60% {
+    transform: scale(0.94) rotate(var(--tilt, -4deg));
+  }
+  100% {
+    transform: scale(1) rotate(var(--tilt, -4deg));
+  }
+}
+
+.stamp {
+  display: inline-block;
+  border: 3px double currentColor;
+  border-radius: 6px;
+  padding: 0.05rem 0.5rem;
+  font-weight: 700;
+  transform: rotate(var(--tilt, -4deg));
+  animation: press 280ms ease-out both;
+}
+
+@keyframes nudge {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(201 138 0 / 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgb(201 138 0 / 0);
+  }
+}
+
+.next-action {
+  outline: 3px solid var(--color-guard);
+  outline-offset: 3px;
+  animation: nudge 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stamp,
+  .next-action {
+    animation: none;
+  }
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-inspect);
+  outline-offset: 2px;
+}
