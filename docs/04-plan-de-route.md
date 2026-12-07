@@ -28,6 +28,7 @@
 | Mer 10:00 / 12:30 | **Officiel** : finale / résultats | |
 
 Points de synchro de 10 min à 14:30, 22:30, 09:00 et 15:00 : on joue la démo entière, chacun dit ce qui bloque, on coupe ce qui ne tiendra pas. Indispensable pour la demi-finale : T1 à T3 et le rejet de l'élargissement (T4). On coupe d'abord la révocation et l'identité complète.
+> ⚠️ **Architecture finale du 2026-12-07 au soir** : Guard + Inspector intégrés au cadre (`team/final-decisions.md`), **6 personnes**, rôles P1 à P6. Les tranches, l'ordre de coupe et les rôles qui font foi sont dans le README (Roadmap, Team roles). Ordre de coupe : révocation, puis atténuation vers l'expert, puis budget d'agrégation ; les cinq exigences du défi ne sont jamais coupées.
 > **Règle d'or (héritée de Tsahal) : à la fin de chaque tranche, la présentation complète se joue. Un `main` qui ne tourne pas de bout en bout est le seul vrai échec.**
 
 ---
