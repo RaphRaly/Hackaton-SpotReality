@@ -69,7 +69,7 @@ export default function AiBubble() {
   return (
     <>
       {open && (
-        <section role="dialog" aria-label="My AI" className="fixed z-40 flex flex-col overflow-hidden rounded-3xl bg-white shadow-[0_20px_60px_-20px_rgba(22,33,59,.55),0_0_0_1px_var(--color-line)] animate-rise" style={{ left: panelX, top: panelY, width: panelW, height: panelH }}>
+        <section role="dialog" aria-label="My AI" className="fixed z-40 flex flex-col overflow-hidden rounded-[3px] border-2 border-ink bg-white shadow-[0_16px_40px_-18px_rgba(17,28,51,.6)] animate-rise" style={{ left: panelX, top: panelY, width: panelW, height: panelH }}>
           <header className="flex items-center gap-3 bg-pen px-4 py-3 text-white">
             <Icon name="spark" size={22} />
             <span className="flex-1 font-bold">My AI</span>
@@ -77,17 +77,17 @@ export default function AiBubble() {
           </header>
           <div ref={list} className="flex flex-1 flex-col gap-2 overflow-y-auto p-3">
             {msgs.map((m, i) => (
-              <p key={i} className={`m-0 max-w-[85%] px-3.5 py-2 text-[15px] leading-snug ${m.ai ? "self-start rounded-[16px_16px_16px_6px] bg-line-soft" : "self-end rounded-[16px_16px_6px_16px] bg-pen text-white"}`}>{m.text}</p>
+              <p key={i} className={`m-0 max-w-[85%] px-3.5 py-2 text-[15px] leading-snug ${m.ai ? "self-start rounded-[3px] bg-line-soft" : "self-end rounded-[3px] bg-pen text-white"}`}>{m.text}</p>
             ))}
           </div>
           <div className="flex gap-1.5 overflow-x-auto px-3 pb-2">
             {["Who has access?", "Blocked attempts", "Revoke the garage"].map((q) => (
-              <button key={q} onClick={() => ask(q)} className="shrink-0 rounded-full border border-line px-3 py-1.5 text-sm font-semibold hover:border-ink">{q}</button>
+              <button key={q} onClick={() => ask(q)} className="shrink-0 rounded-[3px] border border-mute px-3 py-1.5 text-sm font-semibold hover:border-ink">{q}</button>
             ))}
           </div>
           <form onSubmit={(e) => { e.preventDefault(); ask(draft); }} className="flex gap-2 border-t border-line-soft p-3">
             <label htmlFor="ai-input" className="sr-only">Ask your AI</label>
-            <input id="ai-input" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Ask your AI" className="min-h-11 min-w-0 flex-1 rounded-full bg-line-soft px-4 text-base" />
+            <input id="ai-input" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Ask your AI" className="min-h-11 min-w-0 flex-1 rounded-[3px] border-2 border-mute bg-white px-4 text-base" />
             <button type="submit" aria-label="Send" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-pen text-white"><Icon name="send" size={18} /></button>
           </form>
         </section>
@@ -98,7 +98,7 @@ export default function AiBubble() {
         onPointerMove={move}
         onPointerUp={up}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen((o) => !o); } }}
-        className="fixed z-50 flex touch-none select-none items-center justify-center rounded-full bg-pen text-white shadow-[0_10px_30px_-8px_rgba(35,70,200,.7)] transition-[left,top] duration-200 active:scale-95"
+        className="fixed z-50 flex touch-none select-none items-center justify-center rounded-full bg-pen text-white shadow-[0_0_0_3px_#fff,0_0_0_5px_var(--color-pen)] transition-[left,top] duration-200 active:scale-95"
         style={{ left: pos.x, top: pos.y, width: SIZE, height: SIZE }}
       >
         <Icon name={open ? "x" : "spark"} size={28} />

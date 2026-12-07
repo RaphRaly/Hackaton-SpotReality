@@ -6,7 +6,8 @@ const PATHS: Record<string, ReactNode> = {
   home: <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
   chat: <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />,
   user: <><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></>,
-  gear: <><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" /></>,
+  // a toothed cog: the old rays read as a sun (a theme toggle) on the projector
+  gear: <><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" /></>,
   spark: <><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /><path d="M19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z" /></>,
   check: <path d="M5 12l5 5L20 7" />,
   x: <path d="M6 6l12 12M18 6L6 18" />,
@@ -34,9 +35,10 @@ export function Icon({ name, size = 22, stroke = 1.9, className = "" }: { name: 
   );
 }
 
+/** A party's initials as a square file tab in its colour, like a registry index. */
 export function Avatar({ c, size = 44 }: { c: Pick<Contact, "initials" | "color">; size?: number }) {
   return (
-    <span className="inline-flex shrink-0 items-center justify-center rounded-full font-bold text-white" style={{ width: size, height: size, background: c.color, fontSize: Math.round(size * 0.36) }}>
+    <span className="inline-flex shrink-0 items-center justify-center rounded-[3px] font-bold tracking-wide text-white" style={{ width: size, height: size, background: c.color, fontSize: Math.round(size * 0.36) }}>
       {c.initials}
     </span>
   );
@@ -53,26 +55,32 @@ const TONE: Record<string, string> = {
 };
 
 export function Pill({ tone = "ink", children }: { tone?: string; children: ReactNode }) {
-  return <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[13px] font-semibold ${TONE[tone]}`}>{children}</span>;
+  return <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-[3px] border border-current/30 px-2.5 py-1 text-sm font-semibold ${TONE[tone]}`}>{children}</span>;
 }
 
 export function Switch({ on, onChange, label }: { on: boolean; onChange: () => void; label: string }) {
   return (
-    <button role="switch" aria-checked={on} aria-label={label} onClick={onChange} className={`flex h-8 w-[52px] shrink-0 items-center rounded-full p-1 transition-colors ${on ? "justify-end bg-pass" : "justify-start bg-[#B9C2CD]"}`}>
-      <span className="h-6 w-6 rounded-full bg-white shadow" />
+    <button role="switch" aria-checked={on} aria-label={label} onClick={onChange} className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[3px] border-2 transition-colors ${on ? "border-pass bg-pass text-white" : "border-mute bg-white text-transparent"}`}>
+      <Icon name="check" size={22} stroke={3} />
     </button>
   );
 }
 
 export const VERDICT_ICON: Record<Verdict, string> = { ok: "check", block: "x", flag: "alert", done: "shield", choice: "alert" };
 export const VERDICT_DOT: Record<Verdict, string> = { ok: "bg-pass", block: "bg-stamp", flag: "bg-flag", done: "bg-pen", choice: "bg-flag" };
+export const VERDICT_STAMP: Record<Verdict, string> = { ok: "Cleared", block: "Refused", flag: "Flagged", done: "Closed", choice: "Pending" };
+
+/** The gateway's decision as a rubber stamp (styles in index.css). */
+export function Stamp({ verdict, className = "" }: { verdict: Verdict; className?: string }) {
+  return <span className={`stamp stamp-${verdict} ${className}`}>{VERDICT_STAMP[verdict]}</span>;
+}
 
 export function Button({ children, onClick, kind = "primary", type = "button", className = "", disabled }: { children: ReactNode; onClick?: () => void; kind?: "primary" | "ghost" | "danger" | "line"; type?: "button" | "submit"; className?: string; disabled?: boolean }) {
   const k = {
     primary: "bg-pen text-white hover:bg-pen-ink",
     ghost: "bg-transparent text-ink hover:bg-line-soft",
     danger: "bg-stamp text-white",
-    line: "border-2 border-line bg-white text-ink hover:border-ink",
+    line: "border-2 border-mute bg-white text-ink hover:border-ink",
   }[kind];
   return (
     <button type={type} onClick={onClick} disabled={disabled} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 font-semibold transition-colors disabled:opacity-40 ${k} ${className}`}>

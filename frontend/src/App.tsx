@@ -28,7 +28,7 @@ function Shell() {
 
   return (
     <div className="min-h-dvh pb-24 md:pb-10">
-      <header className="sticky top-0 z-30 border-b border-line bg-white/90 backdrop-blur">
+      <header className="sticky top-0 z-30 border-t-[6px] border-b-2 border-t-pen border-b-ink bg-white">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
           <a href="#home" className="flex items-center gap-2 text-ink">
             <span className="text-pen"><Icon name="shield" size={28} stroke={2} /></span>
@@ -43,13 +43,13 @@ function Shell() {
           </nav>
           <div className="ml-auto flex items-center gap-2">
             <a href="#settings" aria-label="Settings" className={`flex h-11 w-11 items-center justify-center rounded-full ${route.page === "settings" ? "bg-pen-soft text-pen-ink" : "hover:bg-line-soft"}`}><Icon name="gear" /></a>
-            <a href="#profile" aria-label="Your profile" className="hidden h-10 w-10 items-center justify-center rounded-full bg-ink text-sm font-bold text-white sm:flex">DL</a>
+            <a href="#profile" aria-label="Your profile" className="hidden h-10 w-10 items-center justify-center rounded-[3px] bg-ink text-sm font-bold text-white sm:flex">DL</a>
           </div>
         </div>
       </header>
 
       {st.toast && (
-        <div role="status" className="fixed top-20 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full bg-ink px-5 py-3 font-semibold text-white shadow-lg animate-rise">
+        <div role="status" className="fixed top-20 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-[3px] border-2 border-white bg-ink px-5 py-3 font-semibold text-white shadow-[0_0_0_2px_var(--color-ink)] animate-rise">
           <span className="text-[#8FE0B5]"><Icon name="check" size={18} stroke={2.6} /></span>{st.toast}
         </div>
       )}
