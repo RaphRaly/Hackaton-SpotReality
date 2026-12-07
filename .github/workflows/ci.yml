@@ -11,6 +11,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
+      # Step 5 of the gateway runs the real OPA binary: the tests fail (never skip) without it.
+      - uses: open-policy-agent/setup-opa@v2
+        with:
+          version: 1.23.0
       - run: uv sync
         working-directory: backend
       - run: uv run pytest -q
@@ -22,7 +26,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: open-policy-agent/setup-opa@v2
         with:
-          version: latest
+          version: 1.23.0
       - run: opa test policy/ -v
 
   screens:

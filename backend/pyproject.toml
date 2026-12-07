@@ -8,6 +8,9 @@ dependencies = [
     "uvicorn>=0.32",
     "httpx>=0.28",
     "jsonschema>=4.23",
+    "wasmtime>=51.0.0",
+    "biscuit-python>=0.4.0",
+    "cryptography>=44",
 ]
 
 [dependency-groups]

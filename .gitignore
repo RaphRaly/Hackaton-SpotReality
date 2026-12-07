@@ -28,3 +28,4 @@ target/
 # Documents des organisateurs (non diffusables, photos d'autres équipes)
 presentation_guide_gm11.pdf
 winners_examples_gm11.pdf
+.claude/worktrees/

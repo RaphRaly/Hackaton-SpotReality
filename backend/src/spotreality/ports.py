@@ -18,17 +18,22 @@ class Verdict:
 
 
 def verify_sender(request: dict) -> Verdict:
-    """P1: signed request, Agent Card, fresh nonce. SIMULATED: trusts the `sender` field."""
-    if request.get("sender") == "impostor":
-        return Verdict(False, "signature does not match the insurer's Agent Card")
-    return Verdict(True, "sender signature valid (simulated)")
+    """P1: signed request against the pinned Agent Card, audience, fresh timestamp, single-use nonce. REAL."""
+    from . import identity  # local import: the change stays inside this function body
+    try:
+        check = identity.verify(request)
+    except Exception:
+        return Verdict(False, "sender identity could not be checked")
+    return Verdict(check.ok, check.reason)
 
 
 def verify_mandate(mandate_token: dict, request: dict) -> Verdict:
-    """P1: Biscuit (or JWS) signature check. SIMULATED: a token flagged as tampered fails."""
-    if mandate_token.get("tampered"):
-        return Verdict(False, "mandate signature invalid: it was modified after Dana signed it")
-    return Verdict(True, "mandate signature valid (simulated)")
+    """P1: Biscuit check (spotreality/mandate.py): Dana's Ed25519 signature, and appended blocks only restrict."""
+    from . import mandate  # imported here so this function stays the only change in ports.py
+    problem = mandate.authority().verify(mandate_token)
+    if problem:
+        return Verdict(False, problem)
+    return Verdict(True, "mandate signed by Dana (Biscuit, Ed25519); any attenuation only restricts")
 
 
 # --- P3 · Sandbox ----------------------------------------------------------------------
@@ -41,10 +46,14 @@ class ModuleResult:
 
 
 def run_module(module: str, inputs: dict) -> ModuleResult:
-    """P3: run the insurer's Wasm module in wasmtime, no imports, fuel limit. SIMULATED."""
-    if module != "pricing_honest":
-        return ModuleResult("trapped", None, f"module '{module}' rejected (simulated)")
-    return ModuleResult("ok", 4200.0, "estimate computed in the sandbox (simulated)")
+    """P3: run the insurer's Wasm module in wasmtime: no imports, fuel, bounded memory, bounded integer out.
+
+    `inputs` are the fields the gateway allowed; the module only sees those its manifest declares.
+    """
+    from . import sandbox  # local import: keeps this edit inside the function body
+
+    outcome = sandbox.run(module, inputs)
+    return ModuleResult(outcome.verdict, outcome.output, outcome.reason)
 
 
 # --- P5 · Guard, Inspector, note writer ------------------------------------------------
@@ -55,15 +64,20 @@ def expected(purpose: str) -> frozenset[str]:
 
 
 def explain_risk(item: str) -> str:
-    """P5 Inspector: why an item is risky, shown to Dana. The LLM may rephrase it; it never decides."""
-    derivation = catalogue.DERIVATIONS.get(item)
-    return derivation.why if derivation else ""
+    """P5 Inspector: why an item is risky, shown to Dana. The LLM may rephrase it; it never decides.
+
+    The LLM sees the item name and purpose only, never a vault value; scripted text on any doubt (llm.py).
+    """
+    from . import llm
+
+    return llm.explain_risk(item).text
 
 
 def write_note(allowed_fields: dict, note: str) -> str:
-    """P5 note writer: answers the note with ONLY the allowed fields as context. SIMULATED (scripted)."""
-    if "health.er_report" in allowed_fields and "injur" in note.lower():
-        return "The driver had a mild injury and was discharged from the ER the same day."
-    if allowed_fields:
-        return "I can only answer from the items Dana allowed: " + ", ".join(sorted(allowed_fields)) + "."
-    return "I have no information Dana allowed me to share for this question."
+    """P5 note writer: answers the note with ONLY the allowed fields as context.
+
+    Gemini when a key is set and its answer passes the post-check; the scripted answer otherwise (llm.py).
+    """
+    from . import llm
+
+    return llm.write_note(allowed_fields, note).text

@@ -1,15 +1,45 @@
 """Dana's side (port 8001): the gateway, the Guard's draft, the mandate, the screens' commands."""
 
-from fastapi import FastAPI, HTTPException
+import os
+from contextlib import asynccontextmanager
+import threading
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
+from . import identity, llm, mandate
 from .events import EventBus
 from .gateway import Gateway, MandateError
 
+DANA_URL = os.environ.get("DANA_URL", "http://127.0.0.1:8001")
+
 bus = EventBus("dana")
 gateway = Gateway(bus)
-app = FastAPI(title="SpotReality · Dana's side")
+identity.owner_token()  # created at startup so Dana's screen proxy can read it
+mandate.authority()  # Dana's root key, at startup: an unusable SPOTREALITY_MANDATE_KEY stops the server
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Only when the server really starts (not on import, so never during tests): warm the LLM up.
+    threading.Thread(target=llm.warm_up, daemon=True, name="llm-warm-up").start()  # no key: instant no-op
+    yield
+
+
+app = FastAPI(title="SpotReality · Dana's side", lifespan=lifespan)
+
+OPEN_PATHS = {"/api/health"}  # everything else under /api/ is Dana's control panel
+
+
+@app.middleware("http")
+async def only_dana_reaches_her_controls(request: Request, call_next):
+    """The insurer's agent shares this port for /a2a/*: Dana's controls answer only to her owner token."""
+    path = request.url.path
+    if path.startswith("/api/") and path not in OPEN_PATHS and not identity.is_owner(request.headers.get(identity.OWNER_HEADER)):
+        return JSONResponse({"detail": "Dana's controls answer only to Dana (owner token missing or wrong)"}, status_code=401)
+    return await call_next(request)
 
 
 class DraftIn(BaseModel):
@@ -26,6 +56,12 @@ class DecisionIn(BaseModel):
     request_id: str
     item: str
     accept: bool
+
+
+@app.get("/.well-known/agent.json")
+@app.get("/.well-known/agent-card.json")  # the A2A v1.0 path
+def agent_card() -> dict:
+    return identity.agent_card("dana", DANA_URL)
 
 
 @app.get("/api/health")
@@ -94,7 +130,18 @@ def reset() -> dict:
     return {"ok": True}
 
 
+@app.get("/a2a/mandate")
+def a2a_mandate() -> dict:
+    """Dana's agent hands the insurer the token she signed, with her public key. A bearer token until P1 T5
+    binds requests to the insurer's signed Agent Card."""
+    m = gateway.mandate
+    if m is None:
+        raise HTTPException(404, "no mandate signed by Dana")
+    return {"biscuit": m.token, "public_key": mandate.authority().public_key_hex}
+
+
 @app.post("/a2a/request")
 def a2a_request(request: dict) -> dict:
-    """The insurer's agent calls this. TODO(P1, spike S4): real A2A transport + signed envelope."""
+    """The insurer's agent calls this with a signed request (identity.py), checked at step 1.
+    Plain HTTP, not A2A transport: see docs/research/a2a-spike.md."""
     return gateway.handle(request)

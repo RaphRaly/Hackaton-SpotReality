@@ -91,7 +91,7 @@ flowchart LR
 
 ## How it works
 
-Two Python servers, **Dana's side** and **the insurer's side**, talking over the A2A protocol.
+Two Python servers, **Dana's side** and **the insurer's side**, talking in A2A-compatible signed messages (Agent Cards at `/.well-known/agent-card.json`; see `docs/research/a2a-spike.md`).
 
 ### Dana's side
 
@@ -157,7 +157,7 @@ Any error at any step refuses the request (**fail closed**), including when the 
 | put an instruction in another field of the request | Step 1: the schema rejects it; only catalogue item ids pass |
 | ask 20 harmless-looking questions to rebuild a secret | The aggregation budget cuts it off |
 | pretend to be another insurer | Step 1: its signature does not match its Agent Card |
-| widen its mandate to the bank | Step 2: the mandate's signature becomes invalid, **refused by cryptography**. This is the finale of the demo |
+| widen its mandate to the bank | Step 2: **refused by the token check**. Biscuit lets a holder only append blocks, and Dana's gateway accepts an appended block only if it restricts (checks only); editing the token's bytes breaks its signature. This is the finale of the demo |
 
 ---
 
@@ -206,7 +206,7 @@ Full script: [`docs/05-presentation.md`](docs/05-presentation.md).
 | Layer | Choice |
 |---|---|
 | Backend | Python **3.12**, FastAPI, managed with `uv` (Biscuit has no wheel above 3.13) |
-| Agent-to-agent transport | A2A (`a2a-sdk` 1.4), with our own signed envelope |
+| Agent-to-agent transport | HTTP with our own signed envelope (Ed25519, nonce, timestamp), A2A-compatible: the spike carried it unchanged through `a2a-sdk` 1.4, rewiring judged not worth it before the demo |
 | Policy | OPA (Rego), one `evaluate` endpoint, `opa test` |
 | Mandate | Biscuit tokens (`biscuit-python`), if the 1-hour test passes; otherwise a signed JWS ([ADR 0002](docs/adr/0002-format-du-mandat.md)) |
 | Sandbox | `wasmtime` (Python), modules written in WAT, no imports, fuel limit |
@@ -215,6 +215,16 @@ Full script: [`docs/05-presentation.md`](docs/05-presentation.md).
 | Live updates | Server-Sent Events (server → screens) + REST commands |
 | Stage network | Everything runs on one laptop; phones join through a phone hotspot, not the venue Wi-Fi |
 | Budget | Zero. Free tools only. All data is fictional |
+
+### How to plug the Gemini key
+
+Without a key, everything works: the note writer and the Inspector use their scripted answers. With a key, they call Gemini, and fall back to the scripted answer on any error, timeout, or answer that fails the code post-check.
+
+1. Get a free API key at [Google AI Studio](https://aistudio.google.com/apikey) (a human step: it needs a Google account).
+2. `cp backend/.env.example backend/.env`, then paste the key after `GEMINI_API_KEY=`. `backend/.env` is git-ignored: never commit it, never paste the key anywhere else.
+3. Restart the backend. The screens show which path answered: step 8 reads *"note answered from allowed items only (LLM)"* or *"(scripted fallback)"*.
+
+Stage switch: `SPOTREALITY_LLM=scripted` forces the scripted answers even with a key. The tests never call the API (they mock `httpx`).
 
 ---
 
@@ -256,7 +266,7 @@ Every slice ends with a demo we can play end to end.
 | **Slice 5: identity** | Signed Agent Cards, signed requests with nonce, impostor refused | Impostor and replay refused |
 | **Slice 6: narrowable mandate** | Narrowing for the assessor (שמאי), widening rejected, revocation | Widening refused by verification |
 
-**If time runs out, cut in this order:** revocation, then the narrowing for the assessor, then the aggregation budget. The widening rejection survives (it is a signature check). The five challenge requirements are never cut.
+**If time runs out, cut in this order:** revocation, then the narrowing for the assessor, then the aggregation budget. The widening rejection survives (it is the token check). The five challenge requirements are never cut.
 
 ### Official deadlines (Israel time)
 
