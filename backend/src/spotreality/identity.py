@@ -72,6 +72,24 @@ def keys_dir() -> Path:
     return d
 
 
+OWNER_HEADER = "X-Owner-Token"
+
+
+def owner_token() -> str:
+    """Dana's owner token: her screens' proof that they are Dana, for her controls (/api/*).
+
+    Generated on first use into the ignored keys folder (mode 0600). Only Dana's own screen proxy reads it
+    (frontend/vite.config.ts); the insurer's agent only ever reaches /a2a/* and never holds it."""
+    path = keys_dir() / "owner.token"
+    if not path.exists():
+        _write_once(path, secrets.token_urlsafe(32).encode(), 0o600)
+    return path.read_text().strip()
+
+
+def is_owner(presented: str | None) -> bool:
+    return isinstance(presented, str) and bool(presented) and hmac.compare_digest(presented.encode(), owner_token().encode())
+
+
 def _b64(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
 

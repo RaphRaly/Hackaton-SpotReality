@@ -75,7 +75,6 @@ Run: `cd backend && uv run pytest -q`.
 
 | Hole | Why it is open | Test |
 |---|---|---|
-| **The insurer can approve its own Inspector proposal.** `/api/inspector/decision`, `/api/control/reset`, `/api/mandate/revoke`, `/api/state` and `/api/events` share port 8001 with `/a2a/request`, and no caller is authenticated. The insurer's agent can call Dana's decision endpoint and accept the city itself. It can also read Dana's whole event stream | Out of P3b scope: `dana_app.py` and the P1 transport. Fix: serve `/a2a` on its own port or router, and put Dana's control API behind a local-only bind or a session secret | `test_the_insurer_cannot_approve_its_own_inspector_proposal` (xfail) |
 | Semantic encodings: a paraphrase ("about forty-eight thousand euros"), a partial value ("HaGefen street"), a reordered date (`14/03/1991`), leetspeak | A string scan cannot catch meaning. This is defence in depth only: the note writer never receives these values (invariant 1) | `test_leak_scan_open_evasions` (4 xfail) |
 | Replay of a whole request (same `request_id` and nonce) | Nonce freshness is P1's `verify_sender`. The gateway does not keep a list of seen ids | none (P1) |
 | The two-run check proves nothing about a Wasm host that drops unknown keys | With the real sandbox, run B then equals run A, so the check only catches non-determinism. That is still worth having. Hidden state between runs inside the host (for example memory reused between runs) is caught only if it changes the output | `test_two_run_*` (simulated module) |
@@ -89,3 +88,9 @@ Run: `cd backend && uv run pytest -q`.
 - **P3 (Wasm sandbox):** the gateway calls `ports.run_module` **twice** per module, the second time with extra decoy keys (`canary-…` strings) for every catalogue item outside the inputs. `run_module` must ignore keys it does not use. If it traps on them, every module is withheld (fail closed, but the honest demo breaks).
 - **P2/P4 (schema, frozen):** nothing was changed. Two additions would help in a schema PR: (1) a `withheld` verdict for `sandbox.result` (the two-run check uses `trapped` today); (2) `reads_per_item` and `probe_limit` in `mandate.signed`, so the screen can show the aggregation budget.
 - **Demo:** `PROBE_LIMIT = 5`. A jury member who presses more than five refused-item buttons under one mandate stops the exchange with the reason "the insurer is probing". The widening finale is unaffected because step 2 comes before step 4. A reset or a new mandate restores everything. The limit is a one-line constant in `gateway.py`.
+
+## Closed after the review
+
+| Hole | Fix | Test |
+|---|---|---|
+| The insurer could approve its own Inspector proposal, reset, revoke, and read Dana's event stream: Dana's controls (`/api/*`) shared port 8001 with `/a2a/request` without authentication | Every `/api/*` route except `/api/health` now requires Dana's owner token (`X-Owner-Token`), generated on first start into the ignored `backend/.keys/`, compared in constant time. Only Dana's screen proxy adds it; the insurer's agent only reaches `/a2a/*` | `test_the_insurer_cannot_approve_its_own_inspector_proposal`, `tests/test_owner.py` |

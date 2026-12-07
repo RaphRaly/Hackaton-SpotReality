@@ -91,7 +91,7 @@ flowchart LR
 
 ## How it works
 
-Two Python servers, **Dana's side** and **the insurer's side**, talking over the A2A protocol.
+Two Python servers, **Dana's side** and **the insurer's side**, talking in A2A-compatible signed messages (Agent Cards at `/.well-known/agent-card.json`; see `docs/research/a2a-spike.md`).
 
 ### Dana's side
 
@@ -157,7 +157,7 @@ Any error at any step refuses the request (**fail closed**), including when the 
 | put an instruction in another field of the request | Step 1: the schema rejects it; only catalogue item ids pass |
 | ask 20 harmless-looking questions to rebuild a secret | The aggregation budget cuts it off |
 | pretend to be another insurer | Step 1: its signature does not match its Agent Card |
-| widen its mandate to the bank | Step 2: the mandate's signature becomes invalid, **refused by cryptography**. This is the finale of the demo |
+| widen its mandate to the bank | Step 2: **refused by the token check**. Biscuit lets a holder only append blocks, and Dana's gateway accepts an appended block only if it restricts (checks only); editing the token's bytes breaks its signature. This is the finale of the demo |
 
 ---
 
@@ -206,7 +206,7 @@ Full script: [`docs/05-presentation.md`](docs/05-presentation.md).
 | Layer | Choice |
 |---|---|
 | Backend | Python **3.12**, FastAPI, managed with `uv` (Biscuit has no wheel above 3.13) |
-| Agent-to-agent transport | A2A (`a2a-sdk` 1.4), with our own signed envelope |
+| Agent-to-agent transport | HTTP with our own signed envelope (Ed25519, nonce, timestamp), A2A-compatible: the spike carried it unchanged through `a2a-sdk` 1.4, rewiring judged not worth it before the demo |
 | Policy | OPA (Rego), one `evaluate` endpoint, `opa test` |
 | Mandate | Biscuit tokens (`biscuit-python`), if the 1-hour test passes; otherwise a signed JWS ([ADR 0002](docs/adr/0002-format-du-mandat.md)) |
 | Sandbox | `wasmtime` (Python), modules written in WAT, no imports, fuel limit |
@@ -266,7 +266,7 @@ Every slice ends with a demo we can play end to end.
 | **Slice 5: identity** | Signed Agent Cards, signed requests with nonce, impostor refused | Impostor and replay refused |
 | **Slice 6: narrowable mandate** | Narrowing for the assessor (שמאי), widening rejected, revocation | Widening refused by verification |
 
-**If time runs out, cut in this order:** revocation, then the narrowing for the assessor, then the aggregation budget. The widening rejection survives (it is a signature check). The five challenge requirements are never cut.
+**If time runs out, cut in this order:** revocation, then the narrowing for the assessor, then the aggregation budget. The widening rejection survives (it is the token check). The five challenge requirements are never cut.
 
 ### Official deadlines (Israel time)
 

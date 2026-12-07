@@ -9,7 +9,7 @@ from spotreality import dana_app, identity, insurer_app
 
 @pytest.fixture
 def clients(monkeypatch):
-    dana = TestClient(dana_app.app)
+    dana = TestClient(dana_app.app, headers={identity.OWNER_HEADER: identity.owner_token()})  # Dana's screen
     insurer = TestClient(insurer_app.app)
 
     def post(url, json, timeout):  # route the insurer's outgoing call to Dana's in-process app

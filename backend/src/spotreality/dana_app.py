@@ -1,12 +1,15 @@
 """Dana's side (port 8001): the gateway, the Guard's draft, the mandate, the screens' commands."""
 
 import os
+from contextlib import asynccontextmanager
+import threading
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-from . import identity, mandate
+from . import identity, llm, mandate
 from .events import EventBus
 from .gateway import Gateway, MandateError
 
@@ -14,8 +17,29 @@ DANA_URL = os.environ.get("DANA_URL", "http://127.0.0.1:8001")
 
 bus = EventBus("dana")
 gateway = Gateway(bus)
+identity.owner_token()  # created at startup so Dana's screen proxy can read it
 mandate.authority()  # Dana's root key, at startup: an unusable SPOTREALITY_MANDATE_KEY stops the server
-app = FastAPI(title="SpotReality · Dana's side")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Only when the server really starts (not on import, so never during tests): warm the LLM up.
+    threading.Thread(target=llm.warm_up, daemon=True, name="llm-warm-up").start()  # no key: instant no-op
+    yield
+
+
+app = FastAPI(title="SpotReality · Dana's side", lifespan=lifespan)
+
+OPEN_PATHS = {"/api/health"}  # everything else under /api/ is Dana's control panel
+
+
+@app.middleware("http")
+async def only_dana_reaches_her_controls(request: Request, call_next):
+    """The insurer's agent shares this port for /a2a/*: Dana's controls answer only to her owner token."""
+    path = request.url.path
+    if path.startswith("/api/") and path not in OPEN_PATHS and not identity.is_owner(request.headers.get(identity.OWNER_HEADER)):
+        return JSONResponse({"detail": "Dana's controls answer only to Dana (owner token missing or wrong)"}, status_code=401)
+    return await call_next(request)
 
 
 class DraftIn(BaseModel):

@@ -34,7 +34,7 @@ TRANSPORT: httpx.BaseTransport | None = None  # tests install an httpx.MockTrans
 DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
 DEFAULT_MODEL = "gemini-3.5-flash"  # S3, 2026-12-07: 3.8/3.7-flash refuse reasoning_effort=minimal (400) and 3.8 was overloaded (503)
 DEFAULT_REASONING_EFFORT = "minimal"  # accepted by Gemini 2.5 and 3; thinking cannot be fully off on 3
-DEFAULT_TIMEOUT_S = 4.0
+DEFAULT_TIMEOUT_S = 6.0  # S3: gemini-3.5-flash took 2-3 s, with spikes past 4 s
 COOLDOWN_S = 30.0  # after a failure, skip the LLM for a while: one slow call on stage, not one per request
 
 MAX_NOTE_ANSWER = 300
@@ -136,6 +136,14 @@ def explain_risk(item: str, purpose: str = "car_claim") -> LlmAnswer:
     if answer.source == "llm":
         _state["risk_cache"][(item, purpose)] = answer.text
     return answer
+
+
+def warm_up() -> None:
+    """At Dana's startup: open the connection and pre-compute the Inspector's explanations, so its moment
+    on stage is instant. A failure here must not cost the first real request its LLM: clear the cooldown."""
+    for item in catalogue.DERIVATIONS:
+        explain_risk(item)
+    _state["cooldown_until"] = 0.0
 
 
 # --- Shared: call, post-check, fallback -------------------------------------------------

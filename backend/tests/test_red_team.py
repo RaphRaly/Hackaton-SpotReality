@@ -576,7 +576,8 @@ def test_no_event_on_danas_stream_carries_a_value_outside_the_mandate(monkeypatc
 
 @pytest.fixture
 def dana():
-    client = TestClient(dana_app.app, raise_server_exceptions=False)
+    client = TestClient(dana_app.app, raise_server_exceptions=False,
+                        headers={identity.OWNER_HEADER: identity.owner_token()})  # Dana's own screen
     client.post("/api/control/reset")
     client.post("/api/mandate/sign", json={"items": MANDATE})
     return client
@@ -611,19 +612,21 @@ def test_dana_endpoints_never_answer_500(dana, path, body):
     assert dana.post(path, json=body).status_code < 500
 
 
-@pytest.mark.xfail(strict=True, reason="open hole (out of P3b scope): Dana's control API shares the port with "
-                                       "/a2a and has no caller authentication; see docs/red-team.md")
 def test_the_insurer_cannot_approve_its_own_inspector_proposal(dana):
-    answer = dana.post("/a2a/request", json={"request_id": "h1", "sender": "insurer", "items": ["address.full"],
-                                             "mandate": {}}).json()
+    """Closed: Dana's controls answer only to her owner token, which the insurer's agent never holds."""
+    gw = dana_app.gateway
+    request_ = identity.sign_request({"request_id": "h1", "sender": "insurer", "items": ["address.full"], "note": "",
+                                      "mandate": {"biscuit": gw.mandate.token}}, "insurer")
+    answer = dana.post("/a2a/request", json=request_).json()
     assert answer["withheld"] == ["address.full"]
-    # The insurer, not Dana, calls Dana's decision endpoint on the same host:
-    r = dana.post("/api/inspector/decision", json={"request_id": "h1", "item": "address.full", "accept": True})
-    assert r.status_code in (401, 403)
+    insurer_on_danas_port = TestClient(dana_app.app)  # same host and port, no owner token
+    r = insurer_on_danas_port.post("/api/inspector/decision", json={"request_id": "h1", "item": "address.full", "accept": True})
+    assert r.status_code == 401
+    assert ("h1", "address.full") in gw.pending  # still Dana's decision
 
 
 def test_insurer_screen_never_receives_a_canary(monkeypatch):
-    dana_client = TestClient(dana_app.app)
+    dana_client = TestClient(dana_app.app, headers={identity.OWNER_HEADER: identity.owner_token()})
     insurer = TestClient(insurer_app.app)
 
     def post(url, json, timeout):
