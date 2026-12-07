@@ -308,6 +308,5 @@ These invariants must never be broken:
 | [`docs/research/02-theorie.md`](docs/research/02-theorie.md) | Theory: access control, capabilities, information flow, privacy, sandboxing | French |
 | [`docs/research/03-ancrage-sinistre-auto.md`](docs/research/03-ancrage-sinistre-auto.md) | Real car-claim chain in Israel, ISO 20077 Neutral Server, location split | French |
 | [`docs/research/04-socle-reseau.md`](docs/research/04-socle-reseau.md) | What the networks course gives us (signatures, Merkle log, revocation) | French |
-| [`docs/kickoff-meeting.html`](docs/kickoff-meeting.html) | Kickoff meeting page | English |
 | [`docs/00-spectacle-5-minutes.md`](docs/00-spectacle-5-minutes.md) | Original show plan: staging and fallbacks still valid; timings superseded by 05 | French |
 | [`docs/01-resume-session-2026-12-01.he.md`](docs/01-resume-session-2026-12-01.he.md) | Decisions summary, 1 Dec | Hebrew (French version alongside) |
