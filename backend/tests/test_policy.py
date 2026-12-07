@@ -152,7 +152,7 @@ def test_any_opa_failure_refuses_every_item(tmp_path, body):
 
 def test_the_fake_opa_harness_accepts_a_good_answer(tmp_path):
     """Guards the test above: a well-formed answer from the fake binary is accepted as is."""
-    decisions = OpaPolicy(binary=fake_opa(tmp_path, opa_says(GOOD))).decide(view(TEST_MANDATE), ITEMS)
+    decisions = OpaPolicy(binary=fake_opa(tmp_path, opa_says(GOOD)), timeout_s=5).decide(view(TEST_MANDATE), ITEMS)
     assert decisions["vehicle.plate"].verdict == "pass" and decisions["address.full"].verdict == "derive"
 
 
