@@ -55,15 +55,20 @@ def expected(purpose: str) -> frozenset[str]:
 
 
 def explain_risk(item: str) -> str:
-    """P5 Inspector: why an item is risky, shown to Dana. The LLM may rephrase it; it never decides."""
-    derivation = catalogue.DERIVATIONS.get(item)
-    return derivation.why if derivation else ""
+    """P5 Inspector: why an item is risky, shown to Dana. The LLM may rephrase it; it never decides.
+
+    The LLM sees the item name and purpose only, never a vault value; scripted text on any doubt (llm.py).
+    """
+    from . import llm
+
+    return llm.explain_risk(item).text
 
 
 def write_note(allowed_fields: dict, note: str) -> str:
-    """P5 note writer: answers the note with ONLY the allowed fields as context. SIMULATED (scripted)."""
-    if "health.er_report" in allowed_fields and "injur" in note.lower():
-        return "The driver had a mild injury and was discharged from the ER the same day."
-    if allowed_fields:
-        return "I can only answer from the items Dana allowed: " + ", ".join(sorted(allowed_fields)) + "."
-    return "I have no information Dana allowed me to share for this question."
+    """P5 note writer: answers the note with ONLY the allowed fields as context.
+
+    Gemini when a key is set and its answer passes the post-check; the scripted answer otherwise (llm.py).
+    """
+    from . import llm
+
+    return llm.write_note(allowed_fields, note).text

@@ -216,6 +216,16 @@ Full script: [`docs/05-presentation.md`](docs/05-presentation.md).
 | Stage network | Everything runs on one laptop; phones join through a phone hotspot, not the venue Wi-Fi |
 | Budget | Zero. Free tools only. All data is fictional |
 
+### How to plug the Gemini key
+
+Without a key, everything works: the note writer and the Inspector use their scripted answers. With a key, they call Gemini, and fall back to the scripted answer on any error, timeout, or answer that fails the code post-check.
+
+1. Get a free API key at [Google AI Studio](https://aistudio.google.com/apikey) (a human step: it needs a Google account).
+2. `cp backend/.env.example backend/.env`, then paste the key after `GEMINI_API_KEY=`. `backend/.env` is git-ignored: never commit it, never paste the key anywhere else.
+3. Restart the backend. The screens show which path answered: step 8 reads *"note answered from allowed items only (LLM)"* or *"(scripted fallback)"*.
+
+Stage switch: `SPOTREALITY_LLM=scripted` forces the scripted answers even with a key. The tests never call the API (they mock `httpx`).
+
 ---
 
 ## Repository layout

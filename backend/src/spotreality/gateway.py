@@ -11,7 +11,7 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import catalogue, ports
+from . import catalogue, llm, ports
 from .events import EventBus
 from .policy import MandateView, OpaPolicy
 
@@ -185,7 +185,7 @@ class Gateway:
             self.pending[(rid, item)] = _Pending(item, d.derived_item)
             withheld.append(item)
             self.bus.publish("inspector.proposal", {"request_id": rid, "item": item, "derived_item": d.derived_item, "why": ports.explain_risk(item)})
-            self._step(rid, 7, "inspector", "withhold", f"proposed {d.derived_item} to Dana", item)
+            self._step(rid, 7, "inspector", "withhold", f"proposed {d.derived_item} to Dana ({_path('inspector')})", item)
         if not derive:
             self._step(rid, 7, "inspector", "pass", "nothing superfluous")
 
@@ -193,7 +193,7 @@ class Gateway:
         context = {k: v for k, v in fields.items() if catalogue.is_item(k)}
         self.bus.publish("llm.context", {"request_id": rid, "items": sorted(context), "note": note})
         note_answer = ports.write_note(context, note) if note else ""
-        self._step(rid, 8, "note", "pass", "note answered from allowed items only" if note else "no note")
+        self._step(rid, 8, "note", "pass", f"note answered from allowed items only ({_path('note')})" if note else "no note")
 
         return self._send(rid, fields, note_answer, withheld, refused, allowed=set(m.items))
 
@@ -241,6 +241,11 @@ class Gateway:
 
     def _publish_counter(self) -> None:
         self.bus.publish("leaks.counter", {"count": self.leaks, "blocked": self.blocked})
+
+
+def _path(role: str) -> str:
+    """Which path produced the last LLM-role text, for the screens (P5, llm.py)."""
+    return "LLM" if llm.last_source(role) == "llm" else "scripted fallback"
 
 
 def _derivable_into(expected: frozenset[str]) -> set[str]:
