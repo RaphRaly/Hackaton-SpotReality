@@ -7,7 +7,7 @@ import uuid
 import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from . import catalogue, identity, mandate
 from .events import EventBus
@@ -53,10 +53,10 @@ PRESETS: dict[str, dict] = {
 _last_signed: dict | None = None  # what an eavesdropper would have captured
 
 
-def fetch_mandate() -> dict | None:
+def fetch_mandate(base: str = DANA_URL + "/a2a") -> dict | None:
     """The token Dana granted, and her public key to check it. None if she has not signed one."""
     try:
-        r = httpx.get(f"{DANA_URL}/a2a/mandate", timeout=10)
+        r = httpx.get(f"{base}/mandate", timeout=10)
     except httpx.HTTPError:
         return None
     held = r.json() if r.status_code == 200 else None
@@ -79,6 +79,7 @@ def mandate_for(preset: dict, held: dict | None) -> dict:
 
 
 class RequestIn(BaseModel):
+    trial_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$", max_length=32)
     preset: str | None = None
     items: list[str] = []
     note: str = ""
@@ -115,6 +116,9 @@ def presets() -> dict:
 @app.post("/api/request")
 def send_request(body: RequestIn) -> dict:
     global _last_signed
+    if body.trial_id and body.preset:
+        raise HTTPException(400, "Choose the fields for this test.")
+    base = f"{DANA_URL}/a2a/trials/{body.trial_id}" if body.trial_id else f"{DANA_URL}/a2a"
     if body.preset:
         if body.preset not in PRESETS:
             raise HTTPException(400, f"unknown preset: {body.preset}")
@@ -132,12 +136,19 @@ def send_request(body: RequestIn) -> dict:
         "sender": preset.get("sender", "insurer"),
         "items": items,
         "note": note,
-        "mandate": mandate_for(preset, fetch_mandate()),
+        "mandate": mandate_for(preset, fetch_mandate(base)),
     }
     if "module" in preset:
         request["module"] = preset["module"]
     # The expert (שמאי) signs with its own key; the impostor with its own key while claiming to be the insurer.
     request = identity.sign_request(request, preset.get("signer", request["sender"]))
+    if body.trial_id:
+        try:
+            response = httpx.post(f"{base}/request", json=request, timeout=20)
+            response.raise_for_status()
+            return response.json()
+        except httpx.HTTPError as e:
+            raise HTTPException(502, "The gateway could not finish this test.") from e
     _last_signed = request
     return _send(request)
 

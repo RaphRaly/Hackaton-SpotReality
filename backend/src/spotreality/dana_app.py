@@ -10,6 +10,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from . import identity, llm, mandate
+from .assistant_trial import router as trial_router
 from .events import EventBus
 from .gateway import Gateway, MandateError
 
@@ -29,6 +30,8 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="SpotReality · Dana's side", lifespan=lifespan)
+
+app.include_router(trial_router)
 
 OPEN_PATHS = {"/api/health"}  # everything else under /api/ is Dana's control panel
 

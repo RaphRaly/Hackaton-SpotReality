@@ -14,11 +14,11 @@ def clients(monkeypatch):
 
     def post(url, json, timeout):  # route the insurer's outgoing call to Dana's in-process app
         r = dana.post(url.removeprefix(insurer_app.DANA_URL), json=json)
-        return httpx.Response(r.status_code, json=r.json())
+        return httpx.Response(r.status_code, json=r.json(), request=r.request)
 
     def get(url, timeout):
         r = dana.get(url.removeprefix(insurer_app.DANA_URL))
-        return httpx.Response(r.status_code, json=r.json())
+        return httpx.Response(r.status_code, json=r.json(), request=r.request)
 
     monkeypatch.setattr(insurer_app.httpx, "post", post)
     monkeypatch.setattr(insurer_app.httpx, "get", get)
@@ -122,3 +122,24 @@ def test_replayed_request_refused_over_http(clients):
     assert replay["fields"] == {}
     assert replay["request_id"] == first["request_id"]  # the very same signed request, resent
     assert "replay" in step1_refusals()[-1]
+
+
+def test_personal_trial_uses_only_entered_values_and_only_once(clients):
+    dana, insurer = clients
+    key = dana.post("/api/trials", json={"values": {"vehicle.plate": "TRIAL-824", "bank.balance": "1234 EUR"},
+                                        "allow": ["vehicle.plate"]}).json()["trial_id"]
+    request = {"trial_id": key, "items": ["vehicle.plate", "bank.balance"], "note": "Which plate?"}
+    answer = insurer.post("/api/request", json=request).json()
+    assert answer["fields"] == {"vehicle.plate": "TRIAL-824"}
+    assert answer["refused"] == ["bank.balance"]
+    assert answer["source"] == "fallback"
+    assert dana.get(f"/a2a/trials/{key}/mandate").status_code == 404
+    assert dana.get("/api/state").json()["mandate"] is None
+
+
+def test_personal_trial_requires_owner_and_present_shareable_fields(clients):
+    dana, _ = clients
+    body = {"values": {"bank.balance": "1234 EUR"}, "allow": []}
+    assert TestClient(dana_app.app).post("/api/trials", json=body).status_code == 401
+    for item in ["vehicle.plate", "bank.balance"]:
+        assert dana.post("/api/trials", json={**body, "allow": [item]}).status_code == 400
