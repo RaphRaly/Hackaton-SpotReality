@@ -16,9 +16,50 @@ def clients(monkeypatch):
         r = dana.post(url.removeprefix(insurer_app.DANA_URL), json=json)
         return httpx.Response(r.status_code, json=r.json())
 
+    def get(url, timeout):
+        r = dana.get(url.removeprefix(insurer_app.DANA_URL))
+        return httpx.Response(r.status_code, json=r.json())
+
     monkeypatch.setattr(insurer_app.httpx, "post", post)
+    monkeypatch.setattr(insurer_app.httpx, "get", get)
     dana.post("/api/control/reset")
     return dana, insurer
+
+
+def refusals(dana) -> list[dict]:
+    return [e["payload"] for e in dana_app.bus.history
+            if e["type"] == "step.decided" and e["payload"]["verdict"] == "refuse"]
+
+
+def test_dana_hands_out_her_signed_token_and_public_key(clients):
+    dana, _ = clients
+    assert dana.get("/a2a/mandate").status_code == 404  # no mandate yet
+    dana.post("/api/mandate/sign", json={"items": ["vehicle.damage_report"]})
+    held = dana.get("/a2a/mandate").json()
+    assert set(held) == {"biscuit", "public_key"} and len(held["biscuit"]) > 100
+
+
+def test_widen_preset_really_widens_and_is_refused_at_step_2(clients):
+    dana, insurer = clients
+    dana.post("/api/mandate/sign", json={"items": ["vehicle.damage_report"]})
+    answer = insurer.post("/api/request", json={"preset": "widen"}).json()
+    assert answer["fields"] == {}
+    assert refusals(dana)[0]["step"] == 2
+
+
+def test_expert_preset_over_http_reads_reserved_items(clients):
+    dana, insurer = clients
+    dana.post("/api/mandate/sign", json={"items": ["vehicle.damage_report", "vehicle.odometer", "vehicle.service_history"]})
+    answer = insurer.post("/api/request", json={"preset": "expert"}).json()
+    assert set(answer["fields"]) == {"vehicle.odometer", "vehicle.service_history"}
+
+
+def test_revoke_over_http_refuses_at_step_3(clients):
+    dana, insurer = clients
+    dana.post("/api/mandate/sign", json={"items": ["vehicle.damage_report"]})
+    dana.post("/api/mandate/revoke")
+    assert insurer.post("/api/request", json={"preset": "injection"}).json()["fields"] == {}
+    assert refusals(dana)[0]["step"] == 3
 
 
 def test_full_honest_flow(clients):

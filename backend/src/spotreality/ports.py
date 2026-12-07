@@ -25,10 +25,12 @@ def verify_sender(request: dict) -> Verdict:
 
 
 def verify_mandate(mandate_token: dict, request: dict) -> Verdict:
-    """P1: Biscuit (or JWS) signature check. SIMULATED: a token flagged as tampered fails."""
-    if mandate_token.get("tampered"):
-        return Verdict(False, "mandate signature invalid: it was modified after Dana signed it")
-    return Verdict(True, "mandate signature valid (simulated)")
+    """P1: Biscuit check (spotreality/mandate.py): Dana's Ed25519 signature, and appended blocks only restrict."""
+    from . import mandate  # imported here so this function stays the only change in ports.py
+    problem = mandate.authority().verify(mandate_token)
+    if problem:
+        return Verdict(False, problem)
+    return Verdict(True, "mandate signed by Dana (Biscuit, Ed25519); any attenuation only restricts")
 
 
 # --- P3 · Sandbox ----------------------------------------------------------------------

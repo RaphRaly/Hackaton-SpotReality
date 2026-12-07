@@ -145,7 +145,7 @@ def test_trapped_preset_reaches_the_screen_with_its_reason(preset, why):
     gw.sign("car_claim", ["vehicle.damage_report"])
     p = PRESETS[preset]
     answer = gw.handle({"request_id": preset, "sender": "insurer", "items": p["items"], "note": p["note"],
-                        "mandate": {"tampered": False}, "module": p["module"]})
+                        "mandate": {"biscuit": gw.mandate.token}, "module": p["module"]})
     assert "estimate" not in answer["fields"]
     result = [e["payload"] for e in gw.bus.history if e["type"] == "sandbox.result"][0]
     assert result["verdict"] == "trapped" and "output" not in result and why in result["reason"]

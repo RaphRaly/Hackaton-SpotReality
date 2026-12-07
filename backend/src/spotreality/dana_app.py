@@ -4,11 +4,13 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
+from . import mandate
 from .events import EventBus
 from .gateway import Gateway, MandateError
 
 bus = EventBus("dana")
 gateway = Gateway(bus)
+mandate.authority()  # Dana's root key, at startup: an unusable SPOTREALITY_MANDATE_KEY stops the server
 app = FastAPI(title="SpotReality · Dana's side")
 
 
@@ -92,6 +94,16 @@ def decision(body: DecisionIn) -> dict:
 def reset() -> dict:
     gateway.reset()
     return {"ok": True}
+
+
+@app.get("/a2a/mandate")
+def a2a_mandate() -> dict:
+    """Dana's agent hands the insurer the token she signed, with her public key. A bearer token until P1 T5
+    binds requests to the insurer's signed Agent Card."""
+    m = gateway.mandate
+    if m is None:
+        raise HTTPException(404, "no mandate signed by Dana")
+    return {"biscuit": m.token, "public_key": mandate.authority().public_key_hex}
 
 
 @app.post("/a2a/request")
