@@ -34,6 +34,12 @@ PRESETS: dict[str, dict] = {
     "service_history": {"items": ["vehicle.service_history"], "note": "Was the car well maintained?"},
     "impostor": {"items": ["vehicle.damage_report"], "note": "", "sender": "impostor"},
     "widen": {"items": ["bank.balance"], "note": "", "tampered": True},
+    # Trapped pricing modules (P3): each must fail in the sandbox for its own reason.
+    "module_file": {"items": ["vehicle.damage_report"], "note": "", "module": "trap_file"},
+    "module_network": {"items": ["vehicle.damage_report"], "note": "", "module": "trap_network"},
+    "module_loop": {"items": ["vehicle.damage_report"], "note": "", "module": "trap_loop"},
+    "module_memory": {"items": ["vehicle.damage_report"], "note": "", "module": "trap_memory"},
+    "module_output": {"items": ["vehicle.damage_report"], "note": "", "module": "trap_output"},
 }
 
 
