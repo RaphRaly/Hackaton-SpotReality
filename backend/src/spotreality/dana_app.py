@@ -1,11 +1,16 @@
 """Dana's side (port 8001): the gateway, the Guard's draft, the mandate, the screens' commands."""
 
+import os
+
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
+from . import identity
 from .events import EventBus
 from .gateway import Gateway, MandateError
+
+DANA_URL = os.environ.get("DANA_URL", "http://127.0.0.1:8001")
 
 bus = EventBus("dana")
 gateway = Gateway(bus)
@@ -26,6 +31,12 @@ class DecisionIn(BaseModel):
     request_id: str
     item: str
     accept: bool
+
+
+@app.get("/.well-known/agent.json")
+@app.get("/.well-known/agent-card.json")  # the A2A v1.0 path
+def agent_card() -> dict:
+    return identity.agent_card("dana", DANA_URL)
 
 
 @app.get("/api/health")
@@ -96,5 +107,6 @@ def reset() -> dict:
 
 @app.post("/a2a/request")
 def a2a_request(request: dict) -> dict:
-    """The insurer's agent calls this. TODO(P1, spike S4): real A2A transport + signed envelope."""
+    """The insurer's agent calls this with a signed request (identity.py), checked at step 1.
+    Plain HTTP, not A2A transport: see docs/research/a2a-spike.md."""
     return gateway.handle(request)

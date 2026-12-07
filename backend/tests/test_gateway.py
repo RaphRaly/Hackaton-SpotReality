@@ -7,6 +7,7 @@ import json
 
 import pytest
 
+from spotreality import identity
 from spotreality.events import EventBus
 from spotreality.gateway import Gateway, MandateError, load_vault
 from spotreality.insurer_app import PRESETS
@@ -30,7 +31,7 @@ def request(preset: str) -> dict:
          "mandate": {"tampered": bool(p.get("tampered"))}}
     if "module" in p:
         r["module"] = p["module"]
-    return r
+    return identity.sign_request(r, p.get("signer", "insurer"))
 
 
 def assert_no_leak(gw: Gateway, answer: dict) -> None:
@@ -103,6 +104,14 @@ def test_service_history_reserved_for_expert(gw):
 def test_impostor_refused_at_step_1(gw):
     answer = gw.handle(request("impostor"))
     assert answer["fields"] == {}
+    assert steps(gw, "refuse")[0]["step"] == 1
+    assert "Agent Card" in steps(gw, "refuse")[0]["reason"]
+
+
+def test_unsigned_request_refused_at_step_1(gw):
+    r = request("injection")
+    del r[identity.AUTH_KEY]
+    assert gw.handle(r)["fields"] == {}
     assert steps(gw, "refuse")[0]["step"] == 1
 
 

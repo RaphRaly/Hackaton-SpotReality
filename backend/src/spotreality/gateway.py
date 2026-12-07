@@ -15,7 +15,7 @@ from . import catalogue, ports
 from .events import EventBus
 
 VAULT_PATH = Path(__file__).with_name("vault.json")
-REQUEST_KEYS = {"request_id", "sender", "items", "note", "mandate", "module"}
+REQUEST_KEYS = {"request_id", "sender", "items", "note", "mandate", "module", "auth"}  # auth: identity.py
 MAX_NOTE = 500
 
 
