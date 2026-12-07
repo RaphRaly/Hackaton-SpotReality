@@ -1,6 +1,7 @@
 import AiBubble from "./components/AiBubble";
 import Home from "./pages/Home";
 import Inbox from "./pages/Inbox";
+import Live from "./pages/Live";
 import Profile from "./pages/Profile";
 import Scenario from "./pages/Scenario";
 import Settings from "./pages/Settings";
@@ -9,6 +10,7 @@ import { Icon } from "./ui";
 
 const NAV = [
   { page: "home", href: "#home", label: "Home", icon: "home" },
+  { page: "live", href: "#live", label: "Live", icon: "shield" },
   { page: "inbox", href: "#inbox", label: "Conversations", icon: "chat" },
   { page: "profile", href: "#profile", label: "Profile", icon: "user" },
 ] as const;
@@ -56,13 +58,14 @@ function Shell() {
 
       <main className="px-4 pt-6 sm:px-6 md:pt-10">
         {route.page === "home" && <Home />}
+        {route.page === "live" && <Live />}
         {route.page === "inbox" && <Inbox id={route.id} />}
         {route.page === "scenario" && <Scenario id={route.id ?? "accident"} />}
         {route.page === "profile" && <Profile />}
         {route.page === "settings" && <Settings />}
       </main>
 
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
         {NAV.map((n) => (
           <a key={n.page} href={n.href} aria-current={active === n.page ? "page" : undefined} className={`flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs font-semibold ${active === n.page ? "text-pen" : "text-mute"}`}>
             <Icon name={n.icon} size={24} />{n.label}
