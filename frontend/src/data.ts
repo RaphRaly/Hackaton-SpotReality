@@ -1,4 +1,4 @@
-// All demo content. Every value is fictional.
+// All demo content: contacts, scenarios, request types and profile. Every value is fictional.
 
 export type Level = "mandate" | "ask" | "never";
 export type Verdict = "ok" | "block" | "flag" | "done" | "choice";

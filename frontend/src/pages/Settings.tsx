@@ -1,3 +1,4 @@
+// Settings: security switches and the default mandate length.
 import { useStore } from "../store";
 import { Button, Switch } from "../ui";
 
