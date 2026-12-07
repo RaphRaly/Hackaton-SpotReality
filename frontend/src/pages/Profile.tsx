@@ -42,7 +42,7 @@ export default function Profile() {
       </section>
 
       <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-mute">
-        {LEVELS.map((l) => <span key={l.id} className="flex items-center gap-2"><span className={`h-2.5 w-2.5 rounded-full ${LEVEL_COLOR[l.id]}`} /><b className="text-ink">{l.label}</b> {l.hint.toLowerCase()}</span>)}
+        {LEVELS.map((l) => <span key={l.id} className="flex items-center gap-2"><span className={`h-2.5 w-2.5 rounded-full ${LEVEL_COLOR[l.id]}`} /><b className="text-ink">{l.label}</b> {l.hint.charAt(0).toLowerCase() + l.hint.slice(1)}</span>)}
       </div>
 
       {open && <Items cat={open} />}
@@ -64,7 +64,7 @@ function Items({ cat }: { cat: string }) {
             <div className="flex min-w-[200px] flex-1 items-center gap-2">
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="text-sm text-mute">{p.label}</span>
-                <span className="font-bold">{p.hidden ? "Hidden" : p.value}</span>
+                <span className="font-mono text-[17px] font-semibold">{p.hidden ? "Hidden" : p.value}</span>
               </div>
               <button onClick={() => { setEditing(editing === p.id ? null : p.id); setVal(p.value); }} aria-label={`Edit ${p.label}`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-mute hover:bg-line-soft hover:text-ink"><Icon name="pencil" size={20} /></button>
             </div>
@@ -82,7 +82,7 @@ function Items({ cat }: { cat: string }) {
           {editing === p.id && (
             <form onSubmit={(e) => { e.preventDefault(); st.setValue(p.id, val); setEditing(null); st.flash("Saved. Your AI uses it right away."); }} className="flex flex-wrap gap-2">
               <label htmlFor={`v-${p.id}`} className="sr-only">{p.label}</label>
-              <input id={`v-${p.id}`} value={val} onChange={(e) => setVal(e.target.value)} className="min-h-11 min-w-0 flex-1 rounded-xl border border-line px-3 text-base" />
+              <input id={`v-${p.id}`} value={val} onChange={(e) => setVal(e.target.value)} className="min-h-11 min-w-0 flex-1 rounded-xl border-2 border-mute px-3 text-base" />
               <Button type="submit">Save</Button>
               <Button kind="ghost" onClick={() => setEditing(null)}>Cancel</Button>
             </form>

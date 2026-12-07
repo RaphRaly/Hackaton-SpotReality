@@ -9,7 +9,7 @@ export default function Inbox({ id }: { id?: string }) {
   const wide = useWide();
   const showList = wide || !id;
   return (
-    <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start">
+    <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[420px_minmax(0,1fr)] lg:items-start">
       {showList && <ContactList selected={id} />}
       {id === "new" ? <NewRequest /> : id ? <Conversation contact={contactById(id)} key={id} /> : wide ? <Empty /> : null}
     </div>
@@ -182,8 +182,8 @@ function Conversation({ contact: c }: { contact: Contact }) {
         <div ref={end} />
         <form onSubmit={send} className="flex items-center gap-2">
           <label htmlFor="msg" className="sr-only">Message to pass on</label>
-          <input id="msg" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={`Ask your AI to tell ${c.name.split(" ")[0]} something`} className="min-h-12 min-w-0 flex-1 rounded-full border border-line bg-white px-4 text-base" />
-          <button type="submit" aria-label="Send" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-pen text-white"><Icon name="send" size={20} /></button>
+          <input id="msg" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={`Ask your AI to tell ${c.name.split(" ")[0]} something`} className="min-h-12 min-w-0 flex-1 rounded-[3px] border-2 border-mute bg-white px-4 text-base" />
+          <button type="submit" aria-label="Send" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[3px] bg-pen text-white"><Icon name="send" size={20} /></button>
         </form>
       </div>
     </section>
@@ -236,7 +236,7 @@ function NewRequest() {
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="mr-1 text-sm font-semibold text-mute">Never shared:</span>
-        {t.never.map((n) => <span key={n} className="inline-flex items-center gap-1 rounded-full bg-line-soft px-2.5 py-1 text-[13px] font-semibold text-mute"><Icon name="lock" size={13} stroke={2.2} />{n}</span>)}
+        {t.never.map((n) => <span key={n} className="inline-flex items-center gap-1 rounded-[3px] border border-line bg-line-soft px-2.5 py-1 text-sm font-semibold text-mute"><Icon name="lock" size={13} stroke={2.2} />{n}</span>)}
       </div>
       <p className="m-0 text-sm text-mute">Valid {st.duration}, revocable at any time. Your key stays on your phone.</p>
       <Button

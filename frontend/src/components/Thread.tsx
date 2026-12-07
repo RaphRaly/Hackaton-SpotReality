@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Step } from "../data";
-import { Icon, VERDICT_DOT, VERDICT_ICON } from "../ui";
+import { Stamp } from "../ui";
 
 /** One exchange between Dana's AI and another AI, with the gateway's decisions in between. */
 export function Thread({ steps, them, openLast = false, onChoice }: { steps: Step[]; them: string; openLast?: boolean; onChoice?: (i: number) => void }) {
@@ -20,13 +20,13 @@ function Message({ step, them, open, onChoice }: { step: Step; them: string; ope
   const mine = step.who !== "them";
   const label = step.who === "them" ? `${them}’s AI` : step.who === "mine" ? "Your AI" : "You";
   const bubble =
-    step.who === "them" ? "bg-white border border-line rounded-[18px_18px_18px_6px]"
-    : step.who === "mine" ? "bg-pen text-white rounded-[18px_18px_6px_18px]"
-    : "bg-pen-soft rounded-[18px_18px_6px_18px]";
+    step.who === "them" ? "bg-white border border-line rounded-[3px]"
+    : step.who === "mine" ? "bg-pen text-white rounded-[3px]"
+    : "bg-pen-soft border border-pen/30 rounded-[3px]";
   return (
     <div className={`flex max-w-[80%] flex-col gap-1 ${mine ? "items-end self-end" : "items-start self-start"}`}>
-      <span className={`text-xs font-semibold ${step.who === "mine" ? "text-pen" : "text-mute"}`}>{label}</span>
-      <p className={`m-0 px-4 py-2.5 text-[15px] leading-snug ${bubble}`}>{step.text}</p>
+      <span className={`text-sm font-semibold ${step.who === "mine" ? "text-pen" : "text-mute"}`}>{label}</span>
+      <p className={`m-0 px-4 py-2.5 text-[17px] leading-snug ${bubble}`}>{step.text}</p>
     </div>
   );
 }
@@ -36,19 +36,17 @@ function Decision({ step, open, onChoice }: { step: Step; open: boolean; onChoic
   const v = step.verdict ?? "ok";
   const expanded = show || open || v === "choice";
   return (
-    <div className="mx-auto w-full max-w-xl">
+    <div className="mx-auto w-full max-w-2xl">
       <button
         onClick={() => setShow(!show)}
-        className="flex w-full items-center gap-3 rounded-2xl bg-white px-3 py-2.5 text-left shadow-[0_0_0_1px_var(--color-line)] hover:shadow-[0_0_0_1px_var(--color-ink)]"
+        className={`decision decision-${v} flex w-full items-center gap-4 rounded-[3px] px-3 py-3 text-left`}
         aria-expanded={expanded}
       >
-        <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white ${VERDICT_DOT[v]}`}>
-          <Icon name={VERDICT_ICON[v]} size={16} stroke={2.6} />
-        </span>
-        <span className="flex-1 text-[15px] font-semibold">{step.title}</span>
-        {!expanded && <span className="text-sm text-mute">Why?</span>}
+        <Stamp verdict={v} />
+        <span className="flex-1 text-[17px] font-bold">{step.title}</span>
+        {!expanded && <span className="text-sm font-semibold text-mute underline underline-offset-2">Why?</span>}
       </button>
-      {expanded && step.why && <p className="m-0 px-4 pt-2 text-sm leading-relaxed text-mute">{step.why}</p>}
+      {expanded && step.why && <p className="m-0 px-4 pt-2 text-[15px] leading-relaxed text-mute">{step.why}</p>}
       {v === "choice" && onChoice && step.choices && (
         <div className="flex flex-wrap justify-center gap-2 pt-3">
           {step.choices.map((c, i) => (

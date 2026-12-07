@@ -25,7 +25,7 @@ npm run build          # dist/
 npm run build:single   # one self-contained dist/index.html
 ```
 
-Stack: React 19, Vite, TypeScript, Tailwind v4, Archivo (bundled, no network needed on stage).
+Stack: React 19, Vite, TypeScript, Tailwind v4, Public Sans + IBM Plex Mono (bundled, no network needed on stage). Design tokens and the stamp/certificate classes live in `src/index.css`.
 
 ## Where things live
 

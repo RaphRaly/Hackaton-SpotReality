@@ -61,7 +61,7 @@ export default function Scenario({ id }: { id: string }) {
         <section className="flex min-h-[420px] flex-col gap-4 rounded-3xl bg-ground p-4 shadow-[inset_0_0_0_1px_var(--color-line)] sm:p-6">
           <Thread steps={visible} them={them.name} openLast onChoice={(i) => { setChoice(i); setN((x) => x + 1); }} />
           <div ref={bottom} />
-          <div className="sticky bottom-3 mt-auto flex flex-wrap items-center gap-2 rounded-2xl bg-white/95 p-2 shadow-[0_6px_24px_-12px_rgba(22,33,59,.5)] backdrop-blur">
+          <div className="sticky bottom-3 mt-auto flex flex-wrap items-center gap-2 rounded-[3px] border-2 border-ink bg-white p-2">
             {finished ? (
               <Button onClick={() => { setN(1); setChoice(null); }}><Icon name="restart" size={18} /> Play again</Button>
             ) : (
@@ -70,17 +70,17 @@ export default function Scenario({ id }: { id: string }) {
                 <Button kind="ghost" onClick={() => setAuto(!auto)} disabled={waiting}>{auto ? "Pause" : <><Icon name="play" size={16} /> Play</>}</Button>
               </>
             )}
-            <span className="ml-auto px-2 text-sm text-mute">{waiting ? "Your turn: choose above" : `${Math.min(n, all.length)} of ${all.length}`}</span>
+            <span className="ml-auto px-2 font-mono text-base font-semibold text-mute">{waiting ? "Your turn: choose above" : `${Math.min(n, all.length)} of ${all.length}`}</span>
           </div>
         </section>
 
         <aside className="flex flex-col gap-4 lg:sticky lg:top-24">
-          <div className="rounded-3xl bg-ink p-5 text-white">
-            <div className="text-sm text-[#C9D3EA]">Leaks so far</div>
-            <div className="text-5xl font-extrabold wide">0</div>
-            <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
-              <div className="rounded-xl bg-white/10 p-3"><b className="block text-2xl">{shared.length}</b>shared</div>
-              <div className="rounded-xl bg-white/10 p-3"><b className="block text-2xl">{blocked.length}</b>blocked</div>
+          <div className="certificate rounded-[3px] p-5">
+            <div className="field-label">Leaks so far</div>
+            <div className="font-mono text-6xl font-semibold leading-none text-pass-ink">0</div>
+            <div className="mt-2 grid grid-cols-2 gap-2 text-sm font-semibold text-mute">
+              <div className="border-t-2 border-pass pt-2"><b className="block font-mono text-3xl text-ink">{shared.length}</b>shared</div>
+              <div className="border-t-2 border-stamp pt-2"><b className="block font-mono text-3xl text-ink">{blocked.length}</b>blocked</div>
             </div>
           </div>
           <Box title="The mandate allows">
@@ -117,16 +117,16 @@ export default function Scenario({ id }: { id: string }) {
 function Box({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="rounded-2xl bg-white p-4 shadow-[0_0_0_1px_var(--color-line)]">
-      <div className="mb-2 text-sm font-semibold text-mute">{title}</div>
+      <div className="field-label mb-2">{title}</div>
       <div className="flex flex-wrap gap-1.5">{children}</div>
     </div>
   );
 }
 
 function Chip({ tone, on, children }: { tone: "ok" | "never" | "block"; on?: boolean; children: React.ReactNode }) {
-  const cls = tone === "ok" ? (on ? "bg-pass text-white" : "bg-pass-soft text-pass-ink") : tone === "block" ? "bg-stamp-soft text-stamp-ink" : "bg-line-soft text-mute";
+  const cls = tone === "ok" ? (on ? "border-pass bg-pass text-white" : "border-pass/40 bg-pass-soft text-pass-ink") : tone === "block" ? "border-stamp/40 bg-stamp-soft text-stamp-ink" : "border-line bg-line-soft text-mute";
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-semibold ${cls}`}>
+    <span className={`inline-flex items-center gap-1 rounded-[3px] border px-2.5 py-1 text-[15px] font-semibold ${cls}`}>
       {tone === "never" && <Icon name="lock" size={13} stroke={2.2} />}
       {tone === "ok" && on && <Icon name="check" size={13} stroke={2.6} />}
       {children}

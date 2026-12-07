@@ -13,7 +13,7 @@ export default function Home() {
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-10">
       {/* one sentence, one status */}
-      <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-end">
+      <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-end">
         <div className="flex flex-col gap-4">
           <h1 className="m-0 max-w-[18ch] text-[clamp(34px,5.2vw,58px)] font-extrabold leading-[1.02] tracking-tight wide">
             Your AI shares the answer, never your data.
@@ -24,21 +24,21 @@ export default function Home() {
             <Button kind="line" onClick={() => go("inbox-new")}><Icon name="plus" size={18} /> New request</Button>
           </div>
         </div>
-        <div className="flex items-center gap-5 rounded-3xl bg-ink p-5 text-white">
+        <div className="certificate flex items-center gap-5 rounded-[3px] p-6">
           <div className="flex flex-col">
-            <span className="text-6xl font-extrabold leading-none wide">0</span>
-            <span className="text-sm text-[#C9D3EA]">leaks this week</span>
+            <span className="font-mono text-7xl font-semibold leading-none text-pass-ink">0</span>
+            <span className="text-sm font-semibold text-mute">leaks this week</span>
           </div>
-          <div className="flex flex-col gap-1 border-l border-white/20 pl-5 text-[15px]">
+          <div className="flex flex-col gap-1 border-l border-line pl-5 text-[17px]">
             <span><b>7</b> attempts blocked</span>
-            <a href="#profile" className="text-white underline-offset-2 hover:underline"><b>{active}</b> contacts have access</a>
+            <a href="#profile" className="text-ink underline-offset-2 hover:underline"><b>{active}</b> contacts have access</a>
           </div>
         </div>
       </section>
 
       {/* the only thing that needs Dana */}
       {st.noa === "pending" && (
-        <section className="flex flex-wrap items-center gap-4 rounded-3xl bg-flag-soft p-4 sm:p-5">
+        <section className="flex flex-wrap items-center gap-4 rounded-[3px] border border-flag/40 border-l-[6px] border-l-flag bg-flag-soft p-4 sm:p-5">
           <Avatar c={noa} size={48} />
           <div className="min-w-0 flex-1">
             <div className="font-bold">Noa Levi asks for your ID document</div>
@@ -64,11 +64,11 @@ export default function Home() {
               <a key={s.id} href={`#scenario-${s.id}`} className="group flex rounded-3xl bg-white shadow-[0_0_0_1px_var(--color-line)] transition-shadow hover:shadow-[0_0_0_2px_var(--color-pen)]">
                 <span className="flex flex-1 flex-col gap-3 p-5">
                   <span className="flex items-center justify-between gap-3">
-                    <span className={`flex items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold ${TONE_BADGE[s.tone]}`}><Icon name={SCENE_ICON[s.id]} size={16} />{s.tag}</span>
+                    <span className={`flex items-center gap-2 rounded-[3px] border border-current/30 px-3 py-1 text-sm font-semibold ${TONE_BADGE[s.tone]}`}><Icon name={SCENE_ICON[s.id]} size={16} />{s.tag}</span>
                     <Avatar c={c} size={34} />
                   </span>
                   <span className="text-xl font-bold leading-snug">{s.title}</span>
-                  <span className="text-[15px] leading-relaxed text-mute">{s.situation}</span>
+                  <span className="text-base leading-relaxed text-mute">{s.situation}</span>
                   <span className="mt-auto flex items-center gap-2 font-semibold text-pen group-hover:underline"><Icon name="play" size={14} /> Play the scenario</span>
                 </span>
               </a>
