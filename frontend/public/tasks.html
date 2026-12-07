@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dana · Approve what your AI shares</title>
+<style>
+  :root { --ink:#111c33; --mute:#5b6475; --line:#d9dde5; --pass:#16794a; --flag:#b45309; --stop:#b42318; --bg:#f6f7f9; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.45 system-ui, sans-serif; color:var(--ink); background:var(--bg); }
+  header { padding:18px 24px; background:var(--ink); color:#fff; display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:20px; }
+  header .leaks { margin-left:auto; font-weight:700; }
+  main { max-width:960px; margin:0 auto; padding:20px; display:flex; flex-direction:column; gap:20px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:6px; padding:18px; }
+  .purpose { font-size:20px; font-weight:700; margin:0 0 4px; }
+  .site { color:var(--mute); font-size:14px; word-break:break-all; }
+  .status { display:inline-block; padding:2px 8px; border-radius:3px; font-size:13px; font-weight:700; border:1px solid; margin-top:6px; }
+  .s-awaiting_dana { color:var(--flag); } .s-approved { color:var(--pass); } .s-refused { color:var(--stop); } .s-guard_ready { color:var(--mute); }
+  table { width:100%; border-collapse:collapse; margin-top:12px; }
+  td, th { text-align:left; padding:8px 6px; border-top:1px solid var(--line); vertical-align:top; font-size:15px; }
+  th { font-size:13px; color:var(--mute); font-weight:600; }
+  .v { font-weight:700; font-size:13px; text-transform:uppercase; }
+  .v-expected { color:var(--pass); } .v-unexpected { color:var(--flag); } .v-never { color:var(--stop); } .v-unknown { color:var(--mute); }
+  .insp { margin-top:4px; font-size:14px; color:#1d3f8c; }
+  .why { color:var(--mute); font-size:14px; }
+  .actions { display:flex; gap:10px; margin-top:14px; }
+  button { font:inherit; font-weight:700; padding:9px 16px; border-radius:4px; border:2px solid var(--ink); background:var(--ink); color:#fff; cursor:pointer; }
+  button.line { background:#fff; color:var(--ink); }
+  ol.log { margin:12px 0 0; padding-left:20px; font-size:14px; }
+  ol.log li { margin:3px 0; }
+  .who { font-weight:700; text-transform:capitalize; }
+  .l-pass { color:var(--pass); } .l-flag { color:var(--flag); } .l-block { color:var(--stop); } .l-wait { color:var(--flag); }
+  .empty { color:var(--mute); text-align:center; padding:40px; }
+  code { background:#eef0f4; padding:1px 4px; border-radius:3px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Dana · what your AI may share</h1>
+  <span>Your AI asks, the Guard checks, you decide, the gateway releases.</span>
+  <span class="leaks" id="leaks"></span>
+  <button class="line" onclick="resetAll()">Clear</button>
+</header>
+<main id="root"><div class="empty">Waiting for a task from your AI…</div></main>
+<script>
+const API = "/dana/api";
+let lastJson = "";
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+async function load() {
+  try {
+    const r = await fetch(API + "/tasks");
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const data = await r.json();
+    document.getElementById("leaks").textContent = "Leaks: " + data.leaks;
+    const json = JSON.stringify(data.tasks);
+    if (json === lastJson) return;
+    // keep the user's ticks while a draft is open
+    if (document.activeElement && document.activeElement.type === "checkbox") return;
+    lastJson = json;
+    render(data.tasks);
+  } catch (e) {
+    document.getElementById("root").innerHTML = '<div class="empty">Dana’s server is offline (port 8001).</div>';
+    lastJson = "";
+  }
+}
+
+function render(tasks) {
+  const root = document.getElementById("root");
+  if (!tasks.length) { root.innerHTML = '<div class="empty">Waiting for a task from your AI…</div>'; return; }
+  root.innerHTML = tasks.map(t => {
+    const open = t.status === "awaiting_dana";
+    const rows = t.fields.map((f, i) => {
+      const can = f.item && f.verdict !== "never" && f.verdict !== "unknown";
+      const checked = open ? f.verdict === "expected" && !f.inspector : t.approved.includes(f.item);
+      const insp = f.inspector ? `<div class="insp">Inspector: ${esc(f.inspector.why)}<br>
+          <label><input type="checkbox" data-t="${t.task_id}" data-item="${f.inspector.derived}" ${open ? (f.verdict === "expected" ? "checked" : "") : (t.approved.includes(f.inspector.derived) ? "checked" : "")} ${open ? "" : "disabled"}>
+          share <code>${esc(f.inspector.derived)}</code> instead</label></div>` : "";
+      return `<tr>
+        <td>${can ? `<input type="checkbox" data-t="${t.task_id}" data-item="${f.item}" ${checked ? "checked" : ""} ${open ? "" : "disabled"}>` : (f.verdict === "never" ? "🔒" : "")}</td>
+        <td><b>${esc(f.field)}</b><br><code>${esc(f.item || "—")}</code></td>
+        <td><span class="v v-${f.verdict}">${f.verdict}</span><div class="why">${esc(f.why)}</div>${insp}</td></tr>`;
+    }).join("");
+    const log = t.log.map(l => `<li class="l-${l.verdict}"><span class="who">${esc(l.who)}</span>: ${esc(l.text)}</li>`).join("");
+    return `<section class="card">
+      <p class="purpose">${esc(t.purpose)}</p>
+      <div class="site">${esc(t.site_url)}</div>
+      <span class="status s-${t.status}">${t.status.replace("_", " ")}</span>
+      <div class="why" style="margin-top:8px">Guard expected: <b>${esc(t.expected.join(", ") || "nothing")}</b></div>
+      ${t.fields.length ? `<table><tr><th></th><th>The site asks for</th><th>Guard</th></tr>${rows}</table>` : `<p class="why">Your AI is reading the site…</p>`}
+      ${open ? `<div class="actions"><button onclick="decide('${t.task_id}', true)">Sign and share the ticked items</button>
+        <button class="line" onclick="decide('${t.task_id}', false)">Refuse everything</button></div>` : ""}
+      <ol class="log">${log}</ol></section>`;
+  }).join("");
+}
+
+async function decide(id, accept) {
+  const approve = [...document.querySelectorAll(`input[data-t="${id}"]:checked`)].map(x => x.dataset.item);
+  const r = await fetch(`${API}/tasks/${id}/decision`, { method: "POST", headers: {"content-type": "application/json"},
+    body: JSON.stringify({ accept, approve }) });
+  if (!r.ok) alert((await r.json()).detail || "Error");
+  lastJson = ""; load();
+}
+async function resetAll() { await fetch(API + "/tasks/reset", { method: "POST" }); lastJson = ""; load(); }
+load(); setInterval(load, 1500);
+</script>
+</body>
+</html>

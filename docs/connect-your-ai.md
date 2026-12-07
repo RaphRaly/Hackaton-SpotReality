@@ -1,3 +1,29 @@
+# Your own AI as Dana's agent: real tasks, real sites
+
+`spotreality.dana_mcp` turns your AI (Gemini CLI, Antigravity, Claude...) into Dana's personal agent. It holds none of her data. Give it a real task, such as *"order a large pizza with olives from https://www.pizzahut.co.il"*:
+
+1. `start_task(purpose, site_url)`: the **Guard** lists what is normally needed for that purpose, without seeing any personal data (Gemini when `backend/.env` has a key, rules otherwise; code keeps only catalogue items).
+2. The AI reads the real site and calls `report_site_fields` with every field it asks for. The Guard maps them to Dana's items: **expected**, **unexpected** (flagged), **never** (card, bank, location: locked) or **unknown** (not personal).
+3. Dana decides on **http://localhost:5173/tasks.html**. The **Inspector** proposes smaller items (first name instead of full name, "over 18" instead of the birth date).
+4. `get_approved_data`: the **gateway** releases only what she ticked, read from the vault by code, leak-scanned, at most 3 reads. The AI stops before paying.
+
+**Gemini CLI** (`npm install -g @google/gemini-cli`), in `~/.gemini/settings.json`:
+
+```json
+{
+  "mcpServers": {
+    "spotreality-dana": {
+      "command": "uv",
+      "args": ["run", "--directory", "C:/Hackaton-SpotReality/backend", "python", "-m", "spotreality.dana_mcp"]
+    }
+  }
+}
+```
+
+Run `gemini` in a folder you trust (it asks once), check with `/mcp`, then give it the task. **Antigravity**: the same block in its MCP settings (`~/.gemini/config/mcp_config.json`). All data in the vault is fictional.
+
+---
+
 # Plug a real AI in as the insurer's agent
 
 The buttons on the insurer screen send fixed requests. This lets **a real AI** (Claude, Gemini CLI, any MCP client) play the insurer instead: it decides what to ask, words its own notes, tries its own tricks. Dana's gateway answers it exactly as it answers the buttons, from her signed mandate. Every exchange shows live on the **Live** screen.
