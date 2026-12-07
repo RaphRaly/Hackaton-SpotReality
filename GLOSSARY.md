@@ -16,6 +16,10 @@ _À éviter_ : agent personnel, assistant, agent de Dana (dans le code)
 L'agent d'une organisation extérieure (dans la démo, l'assureur) qui demande des données pour une finalité. Il est toujours considéré comme potentiellement malveillant.
 _À éviter_ : agent externe, agent partenaire, contrepartie
 
+**Expert** :
+L'expert en sinistres automobiles (שמאי) mandaté par l'assureur pour évaluer le dommage. Il reçoit de l'assureur un mandat dérivé, limité au véhicule.
+_À éviter_ : évaluateur, assessor (dans le code : `expert`), médecin-conseil
+
 **Imposteur** :
 Un agent qui se présente comme un agent tiers sans en avoir l'identité signée.
 _À éviter_ : faux agent, usurpateur
@@ -53,7 +57,7 @@ La raison unique pour laquelle un mandat est accordé (par exemple « sinistre a
 _À éviter_ : objectif, but, contexte
 
 **Atténuation** :
-La création, par le détenteur d'un mandat, d'un mandat dérivé aux droits strictement inclus dans les siens (par exemple pour un médecin-conseil). L'inverse, l'élargissement, est impossible.
+La création, par le détenteur d'un mandat, d'un mandat dérivé aux droits strictement inclus dans les siens (par exemple pour l'expert). L'inverse, l'élargissement, est impossible.
 _À éviter_ : sous-délégation, restriction
 
 **Révocation** :

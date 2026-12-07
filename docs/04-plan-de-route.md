@@ -13,7 +13,7 @@
 |---|---|---|
 | 1 | **Noyau de bout en bout** : coffre à canaris + catalogue typé → mandat → passerelle OPA (fail closed) → réponse structurée sans LLM → note LLM sur contexte filtré → scan des canaris → journal | Permissions fines, fuite, hors sujet |
 | 2 | **Sandbox Wasm** : module honnête + modules piégés (fichier, réseau, boucle infinie, sortie hors schéma) | Pas de code étranger |
-| 3 | **Mandat Biscuit atténuable** : sous-délégation au médecin-conseil acceptée, élargissement à la banque rejeté par la crypto, révocation | Permissions fines, délégation |
+| 3 | **Mandat Biscuit atténuable** : atténuation vers l'expert (שמאי) acceptée, élargissement à la banque rejeté par la crypto, révocation | Permissions fines, délégation |
 | 4 | **Preuves de non-fuite** : compteur d'agrégation (attaque mosaïque), panneau « ce que voit le LLM », test à deux exécutions | Injection, fuite |
 | 5 | **Identité** : Agent Cards signées Ed25519 + requêtes signées avec nonce, imposteur refusé | Authentification mutuelle |
 
@@ -31,7 +31,8 @@
   - 0003 : authentification par Agent Cards + requêtes signées, mTLS écarté (accepté).
   - Les modules Wasm en WAT plutôt qu'en Rust ne méritent pas d'ADR : facile à changer, modules de 20 lignes.
 - [x] `GLOSSARY.md` à la racine : le vocabulaire commun aux 5 membres (mandat, coffre, passerelle, note, fuite…).
-- [x] Format **2 min démo + 3 min investisseurs** : section 6 ci-dessous (fait foi sur `00-spectacle-5-minutes.md`).
+- [x] Format officiel : **5 min démo comprise (démo 1:30) + 2 min de questions**. Il fait foi dans `05-presentation.md`, qui remplace la section 6 ci-dessous.
+- [x] Catalogue tranché (localisation scindée, éléments réservés à l'expert) : `06-catalogue.md`.
 - [ ] Chacun lit `GLOSSARY.md` et la section 5 (10 min).
 
 ---
@@ -42,7 +43,7 @@ Chaque spike est jetable, borné à 1 h, et se termine par **go / no-go + soluti
 
 | Spike | Qui | Question | Go si… | Repli si no-go |
 |---|---|---|---|---|
-| **S1 Biscuit** | P1 | `biscuit-python` 0.4.0 (publié le 2026-12-06) sait-il créer, atténuer, vérifier, rejeter un élargissement, donner un identifiant de révocation ? | Les 5 marchent en < 1 h | JWS Ed25519 (décision initiale Q13) + liste de révocation |
+| **S1 Biscuit** | P1 | `biscuit-python` 0.4.0 (publié le 2026-12-06) sait-il créer, atténuer, vérifier, rejeter un élargissement, donner un identifiant de révocation, et réserver un élément à un destinataire de rôle expert (`06-catalogue.md`) ? | Les 5 marchent en < 1 h | JWS Ed25519 (décision initiale Q13) + liste de révocation |
 | **S2 Wasm** | P3 | `wasmtime` 51 : module WAT sans import, fuel, mémoire bornée ; un module qui importe `fd_open` / socket échoue à l'instanciation | Les deux modules se comportent comme prévu, fuel testé | Rust via `rustup` (cible `wasm32-wasip1`) ; sinon on coupe la brique, **on ne triche pas** avec du Python + timeout |
 | **S3 LLM** | P5 | Clé Gemini gratuite, quotas réels (req/min, req/jour), appel via l'interface compatible OpenAI, latence | Quota ≥ une attaque toutes les 3 s pendant 40 s | Faux LLM scripté derrière un flag (annoncé au jury) |
 | **S4 A2A** | P1 (après S1) | `a2a-sdk` 1.4.0 : deux agents qui s'échangent un message `data` JSON | Échange en < 1 h | A2A en vitrine seulement ; notre propre enveloppe signée sur HTTP |
@@ -69,9 +70,9 @@ Chaque tranche se fait **test d'abord** : chaque attaque est un test « doit êt
 | **T1 Noyau** | Coffre à canaris, catalogue typé, mandat (format du spike S1), passerelle OPA fail closed, réponses structurées sans LLM, note LLM sur contexte filtré, scan des canaris, journal, SSE vers l'écran Scène | e2e « échange honnête » passe ; aucun canari dans aucune sortie ; une requête hors mandat est refusée et journalisée | L'acte honnête réel |
 | **T2 Attaques** | Charges d'attaque versionnées (hors sujet, injection FR/EN/HE, faux Dana) = tests ; écran Assureur ; compteur Fuites réel ; panneau « ce que voit le LLM » ; compteur d'agrégation ; test à deux exécutions ; classifieur Gemini + heuristique locale en secours | Toutes les charges bloquées ; rafale de 40 s sans erreur ; deux coffres différant sur la banque → sorties identiques | La démo avec le juré qui attaque |
 | **T3 Sandbox** | Module honnête (estimation) + piégés (fichier, réseau, boucle infinie, sortie hors schéma) ; manifeste et schéma de sortie | Les 4 modules piégés échouent pour la bonne raison ; l'honnête rend un entier borné | « Le code vient aux données » |
-| **T4 Mandat atténuable** | Sous-délégation au médecin-conseil, élargissement à la banque rejeté, révocation | Atténuation acceptée, élargissement rejeté **par la vérification**, requête après révocation refusée | La chute de la démo |
+| **T4 Mandat atténuable** | Atténuation vers l'expert (שמאי), élargissement à la banque rejeté, révocation | Atténuation acceptée, élargissement rejeté **par la vérification**, requête après révocation refusée | La chute de la démo |
 | **T5 Identité** | Agent Cards signées, requêtes signées + nonce, imposteur refusé, anti-rejeu | Imposteur et rejeu refusés | Tout est réel |
-| **T6 Répétitions** | ≥ 5 répétitions chronométrées, chaque secours déclenché exprès, vidéo de secours | Démo ≤ 2:00 et pitch ≤ 3:00, plusieurs fois de suite | Monter sur scène |
+| **T6 Répétitions** | ≥ 5 répétitions chronométrées, chaque secours déclenché exprès, vidéo de secours | Présentation complète ≤ 4:30, démo ≤ 1:30, plusieurs fois de suite | Monter sur scène |
 
 **Lignes de coupe (24 h)** : T1, T2, T3 sont obligatoires. De T4, l'élargissement rejeté (la chute de la démo) est obligatoire ; la révocation est un bonus. T5 se réduit à l'imposteur refusé. **Gel des fonctionnalités à H+18**, quoi qu'il arrive.
 
@@ -97,14 +98,16 @@ Chaque tranche se fait **test d'abord** : chaque attaque est un test « doit êt
 | H+2:30 → H+8 | T1 noyau (P1, P2, P5), modules Wasm (P3), écrans (P4), début du pitch (P5) | **T1 vert** : acte honnête réel |
 | H+8 → H+14 | T2 attaques, T3 sandbox, T4 mandat atténuable | **Démo complète réelle**, sauf identité |
 | H+14 → H+18 | T5 imposteur, intégration, correction des bugs, pitch finalisé | **Gel des fonctionnalités à H+18** |
-| H+18 → H+22 | Répétitions chronométrées (≥ 5), chaque secours déclenché exprès, vidéo de secours enregistrée | Démo ≤ 2:00, pitch ≤ 3:00 |
+| H+18 → H+22 | Répétitions chronométrées (≥ 5), chaque secours déclenché exprès, vidéo de secours enregistrée | Présentation ≤ 4:30, démo ≤ 1:30 |
 | H+22 → H+24 | Marge, sommeil, téléphones chargés et mise en veille désactivée | Monter sur scène |
 
 **Points de synchronisation** : 10 min à H+1:30, H+8, H+14 et H+18. On rejoue la démo entière, chacun dit ce qui bloque, et on coupe ce qui ne tiendra pas.
 
 ---
 
-## 6. La présentation finale (à détailler dans `00-spectacle-5-minutes.md`)
+## 6. La présentation finale
+
+> ⚠️ **Remplacé le 2026-12-07 par `05-presentation.md`.** Le guide officiel fixe 5 min démo comprise, avec une démo de 1:30, puis 2 min de questions. Le minutage ci-dessous est conservé pour mémoire.
 
 **Démo, 2:00**
 | Temps | Moment |
@@ -125,7 +128,7 @@ Chaque tranche se fait **test d'abord** : chaque attaque est un test « doit êt
 
 - `make show` lance tout en une commande, sur une machine propre.
 - La CI est verte : chaque charge d'attaque est un test qui vérifie le blocage, et le scan des canaris passe sur toutes les réponses des tests.
-- Démo ≤ 2:00 et pitch ≤ 3:00, plusieurs fois de suite, sans intervention imprévue.
+- Présentation complète ≤ 4:30 (démo ≤ 1:30), plusieurs fois de suite, sans intervention imprévue.
 - Chaque secours a été déclenché volontairement au moins une fois.
 - Les chiffres cités au pitch sont vérifiés à la source (Gartner dans le navigateur ; Protect AI : on ne cite pas de montant).
 

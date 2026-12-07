@@ -1,6 +1,6 @@
 # SpotReality : le spectacle de 5 minutes, puis le développement qui en découle
 
-> ⚠️ **Dépassé le 2026-12-07** : le format final est **2 min de démo + 3 min de pitch investisseurs**, en 24 h à 5. Le déroulé, l'ordre de construction et la répartition qui font foi sont dans `04-plan-de-route.md`. Ce document reste la référence pour la mise en scène (§3), les secours (§3.4) et les questions pièges (§5).
+> ⚠️ **Dépassé le 2026-12-07** : le format officiel est **5 min démo comprise (démo 1:30) + 2 min de questions**. La présentation qui fait foi est dans `05-presentation.md`, l'ordre de construction et la répartition dans `04-plan-de-route.md`. Ce document reste la référence pour la mise en scène (§3), les secours (§3.4) et les questions pièges (§5).
 
 > Rédigé le 2026-12-01. **Principe : on conçoit d'abord la présentation, ensuite on code exactement ce qu'elle montre, rien de plus.**
 > Chaque fonctionnalité du dépôt doit correspondre à un moment du spectacle. Sinon, elle attend.
