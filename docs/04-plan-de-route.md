@@ -2,7 +2,32 @@
 
 > Rédigé le 2026-12-07, au top départ. Il remplace l'ordre des phases de `00-spectacle-5-minutes.md` (P0–P7) et intègre l'avis externe (`03-brief-pour-avis-externe.md`).
 > ⚠️ **Calendrier officiel (Great Minds #11, photo du 2026-12-07) : ce n'est pas 24 h d'un bloc.** Lundi 7/12 : 12:30 début ; **14:00 dossier de l'équipe sur Syllabus** ; 14:30 réunion des chefs d'équipe ; **21:00 atelier présentation (2 par équipe)** ; **22:00 point d'avancement sur Syllabus** ; 22:30 tirage de l'ordre de la demi-finale. Mardi 8/12 : **09:00 présentation à déposer sur Syllabus pour retours** ; **18:30 demi-finale** (répétition générale + retours, jusqu'à ~03:00) ; **20:00 tour d'évaluation de la complexité technologique**. Mercredi 9/12 : 07:00 finalistes ; **08:00 présentations finales sur Syllabus** ; **10:00 finale** ; 12:30 résultats.
-> Nos jalons : gel des fonctionnalités **mardi 15:00**, répétitions de 15:00 à 18:30. Le déroulé heure par heure qui fait foi est celui de la page de réunion (`kickoff-meeting.html`).
+> Nos jalons : gel des fonctionnalités **mardi 15:00**, répétitions de 15:00 à 18:30. Le déroulé heure par heure qui fait foi est ci-dessous (repris de l'ancienne page de réunion, supprimée).
+
+**Déroulé heure par heure** (heure d'Israël ; « officiel » = échéance des organisateurs)
+
+| Quand | Quoi | Résultat attendu |
+|---|---|---|
+| Lun 12:30 → 13:00 | Réunion de lancement, rôles confirmés, lecture du glossaire | Chacun connaît son rôle |
+| Lun 13:00 → 14:00 | Spikes : Biscuit (P1), Wasm (P3), quotas Gemini (P5). Squelette backend, CI, contrat d'événements (P2). Squelette front (P4) | Go / no-go par spike ; contrat d'événements figé |
+| Lun 14:00 | **Officiel** : dossier de l'équipe sur Syllabus | |
+| Lun 14:30 | **Officiel** : réunion des chefs d'équipe | |
+| Lun 14:30 → 17:30 | Spikes A2A et OPA, backend simulé, écrans sur faux événements | Démo jouable en simulé, sur de vrais téléphones |
+| Lun 19:00 → 22:00 | T1 le noyau, modules Wasm, écrans, trame des slides | L'échange honnête marche pour de vrai |
+| Lun 21:00 | **Officiel** : atelier présentation, 2 par équipe (P5 + un autre) | |
+| Lun 22:00 | **Officiel** : point d'avancement sur Syllabus | |
+| Lun 22:30 | **Officiel** : tirage de l'ordre de la demi-finale | |
+| Nuit | T2 attaques et T3 sandbox, par relais : personne ne code 30 h d'affilée | Point à 00:00 |
+| Mar 09:00 | **Officiel** : présentation déposée sur Syllabus pour retours | Le brouillon des slides existe |
+| Mar 09:00 → 15:00 | T4 mandat atténuable, imposteur refusé, intégration, bugs | Démo complète réelle |
+| **Mar 15:00** | **Gel des fonctionnalités**, quoi qu'il arrive | Ensuite seulement corrections et répétitions |
+| Mar 15:00 → 18:30 | ≥ 5 répétitions chronométrées, chaque secours déclenché exprès, vidéo de secours | Présentation ≤ 4:30, démo ≤ 1:30 |
+| Mar 18:30 | **Officiel** : demi-finale (jusqu'à ~03:00, notre créneau vient du tirage) | |
+| Mar 20:00 | **Officiel** : revue de complexité technologique, P1, P2 et P3 montrent l'architecture et les tests | C'est là que notre profondeur compte |
+| Mer 06:00 → 08:00 | Améliorations avec les retours de la demi-finale ; 07:00 finalistes ; **08:00 présentations finales sur Syllabus** | |
+| Mer 10:00 / 12:30 | **Officiel** : finale / résultats | |
+
+Points de synchro de 10 min à 14:30, 22:30, 09:00 et 15:00 : on joue la démo entière, chacun dit ce qui bloque, on coupe ce qui ne tiendra pas. Indispensable pour la demi-finale : T1 à T3 et le rejet de l'élargissement (T4). On coupe d'abord la révocation et l'identité complète.
 > **Règle d'or (héritée de Tsahal) : à la fin de chaque tranche, la présentation complète se joue. Un `main` qui ne tourne pas de bout en bout est le seul vrai échec.**
 
 ---
