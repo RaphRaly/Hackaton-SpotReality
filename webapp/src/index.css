@@ -1,0 +1,39 @@
+@import "@fontsource-variable/archivo/wdth.css";
+@import "tailwindcss";
+
+/* Same palette as the stage screens: pen blue for Dana's side, stamp red for refusals, pass green for allowed. */
+@theme {
+  --color-ground: #f4f6f8;
+  --color-ink: #16213b;
+  --color-mute: #5b6478;
+  --color-line: #dde3ea;
+  --color-line-soft: #eef1f4;
+  --color-pen: #2346c8;
+  --color-pen-ink: #1e3daf;
+  --color-pen-soft: #e6ebfa;
+  --color-stamp: #c42b2b;
+  --color-stamp-ink: #a32020;
+  --color-stamp-soft: #fdecec;
+  --color-pass: #1d7a4f;
+  --color-pass-ink: #1d6b45;
+  --color-pass-soft: #e7f4ec;
+  --color-flag: #b86e00;
+  --color-flag-ink: #8a5200;
+  --color-flag-soft: #fff2d6;
+
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
+
+  --animate-rise: rise 280ms ease-out both;
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+html { background: var(--color-ground); color: var(--color-ink); }
+body { margin: 0; font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+.wide { font-stretch: 115%; }
+:focus-visible { outline: 3px solid var(--color-pen); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}
