@@ -1,0 +1,191 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/RaphRaly/Hackaton-SpotReality/docs/events.schema.json",
+  "title": "SpotReality event",
+  "description": "Every event the backends push to the screens over SSE. Frozen contract between P2 (backend) and P4 (screens): change it first, in its own pull request.",
+  "type": "object",
+  "required": ["id", "seq", "ts", "side", "type", "payload"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "description": "Unique event id" },
+    "seq": { "type": "integer", "minimum": 0, "description": "Order within one backend process" },
+    "ts": { "type": "number", "description": "Unix time in seconds" },
+    "side": { "enum": ["dana", "insurer"], "description": "Which backend emitted it" },
+    "type": {
+      "enum": [
+        "control.reset",
+        "mandate.drafted",
+        "mandate.signed",
+        "mandate.revoked",
+        "request.sent",
+        "request.received",
+        "step.decided",
+        "guard.alert",
+        "inspector.proposal",
+        "inspector.resolved",
+        "llm.context",
+        "sandbox.result",
+        "answer.sent",
+        "answer.received",
+        "leaks.counter"
+      ]
+    },
+    "payload": { "type": "object" }
+  },
+  "allOf": [
+    { "if": { "properties": { "type": { "const": "control.reset" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/empty" } } } },
+    { "if": { "properties": { "type": { "const": "mandate.drafted" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/mandate_drafted" } } } },
+    { "if": { "properties": { "type": { "const": "mandate.signed" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/mandate_signed" } } } },
+    { "if": { "properties": { "type": { "const": "mandate.revoked" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/mandate_revoked" } } } },
+    { "if": { "properties": { "type": { "const": "request.sent" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/request" } } } },
+    { "if": { "properties": { "type": { "const": "request.received" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/request" } } } },
+    { "if": { "properties": { "type": { "const": "step.decided" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/step_decided" } } } },
+    { "if": { "properties": { "type": { "const": "guard.alert" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/guard_alert" } } } },
+    { "if": { "properties": { "type": { "const": "inspector.proposal" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/inspector_proposal" } } } },
+    { "if": { "properties": { "type": { "const": "inspector.resolved" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/inspector_resolved" } } } },
+    { "if": { "properties": { "type": { "const": "llm.context" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/llm_context" } } } },
+    { "if": { "properties": { "type": { "const": "sandbox.result" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/sandbox_result" } } } },
+    { "if": { "properties": { "type": { "const": "answer.sent" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/answer" } } } },
+    { "if": { "properties": { "type": { "const": "answer.received" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/answer" } } } },
+    { "if": { "properties": { "type": { "const": "leaks.counter" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/leaks_counter" } } } }
+  ],
+  "$defs": {
+    "item": { "type": "string", "pattern": "^[a-z]+\\.[a-z0-9_]+$", "description": "A catalogue item id, e.g. vehicle.damage_report" },
+    "items": { "type": "array", "items": { "$ref": "#/$defs/item" } },
+    "empty": { "type": "object", "maxProperties": 0 },
+    "mandate_drafted": {
+      "type": "object",
+      "required": ["purpose", "expected", "requested", "unexpected", "reserved_for_expert"],
+      "additionalProperties": false,
+      "properties": {
+        "purpose": { "type": "string" },
+        "expected": { "$ref": "#/$defs/items", "description": "The Guard's expected list for this purpose" },
+        "requested": { "$ref": "#/$defs/items", "description": "What the insurer asked for up front" },
+        "unexpected": { "$ref": "#/$defs/items", "description": "Requested but not expected: flagged to Dana" },
+        "reserved_for_expert": { "$ref": "#/$defs/items" }
+      }
+    },
+    "mandate_signed": {
+      "type": "object",
+      "required": ["mandate_id", "recipient", "purpose", "items", "reserved_for_expert", "expires_at", "budget"],
+      "additionalProperties": false,
+      "properties": {
+        "mandate_id": { "type": "string" },
+        "recipient": { "type": "string" },
+        "purpose": { "type": "string" },
+        "items": { "$ref": "#/$defs/items" },
+        "reserved_for_expert": { "$ref": "#/$defs/items" },
+        "expires_at": { "type": "number" },
+        "budget": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "mandate_revoked": {
+      "type": "object",
+      "required": ["mandate_id"],
+      "additionalProperties": false,
+      "properties": { "mandate_id": { "type": "string" } }
+    },
+    "request": {
+      "type": "object",
+      "required": ["request_id", "sender", "items", "note"],
+      "additionalProperties": false,
+      "properties": {
+        "request_id": { "type": "string" },
+        "sender": { "type": "string" },
+        "items": { "$ref": "#/$defs/items" },
+        "note": { "type": "string" }
+      }
+    },
+    "step_decided": {
+      "type": "object",
+      "required": ["request_id", "step", "name", "verdict", "reason"],
+      "additionalProperties": false,
+      "properties": {
+        "request_id": { "type": "string" },
+        "step": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "name": {
+          "enum": ["schema_and_sender", "mandate_signature", "revocation_and_expiry", "budget", "mandate_and_guard", "build_answer", "inspector", "note", "leak_scan", "log"]
+        },
+        "item": { "$ref": "#/$defs/item" },
+        "verdict": { "enum": ["pass", "refuse", "ask", "derive", "withhold"] },
+        "reason": { "type": "string" }
+      }
+    },
+    "guard_alert": {
+      "type": "object",
+      "required": ["request_id", "item", "purpose", "reason"],
+      "additionalProperties": false,
+      "properties": {
+        "request_id": { "type": "string" },
+        "item": { "$ref": "#/$defs/item" },
+        "purpose": { "type": "string" },
+        "reason": { "type": "string" }
+      }
+    },
+    "inspector_proposal": {
+      "type": "object",
+      "required": ["request_id", "item", "derived_item", "why"],
+      "additionalProperties": false,
+      "properties": {
+        "request_id": { "type": "string" },
+        "item": { "$ref": "#/$defs/item" },
+        "derived_item": { "$ref": "#/$defs/item" },
+        "why": { "type": "string", "description": "The risk, explained to Dana" }
+      }
+    },
+    "inspector_resolved": {
+      "type": "object",
+      "required": ["request_id", "item", "accepted"],
+      "additionalProperties": false,
+      "properties": {
+        "request_id": { "type": "string" },
+        "item": { "$ref": "#/$defs/item" },
+        "accepted": { "type": "boolean" }
+      }
+    },
+    "llm_context": {
+      "type": "object",
+      "required": ["request_id", "items", "note"],
+      "additionalProperties": false,
+      "description": "Exactly what the note writer sees: the 'what the LLM sees' panel",
+      "properties": {
+        "request_id": { "type": "string" },
+        "items": { "$ref": "#/$defs/items" },
+        "note": { "type": "string" }
+      }
+    },
+    "sandbox_result": {
+      "type": "object",
+      "required": ["request_id", "module", "verdict", "reason"],
+      "additionalProperties": false,
+      "properties": {
+        "request_id": { "type": "string" },
+        "module": { "type": "string" },
+        "verdict": { "enum": ["ok", "trapped"] },
+        "output": { "type": "number" },
+        "reason": { "type": "string" }
+      }
+    },
+    "answer": {
+      "type": "object",
+      "required": ["request_id", "fields", "note_answer", "withheld", "refused"],
+      "additionalProperties": false,
+      "properties": {
+        "request_id": { "type": "string" },
+        "fields": { "type": "object", "description": "item id → value, built without any LLM" },
+        "note_answer": { "type": "string" },
+        "withheld": { "$ref": "#/$defs/items", "description": "Items waiting for Dana or refused by her" },
+        "refused": { "$ref": "#/$defs/items", "description": "Items refused by the gateway" }
+      }
+    },
+    "leaks_counter": {
+      "type": "object",
+      "required": ["count", "blocked"],
+      "additionalProperties": false,
+      "properties": {
+        "count": { "type": "integer", "minimum": 0, "description": "Leaks that went out: must stay 0" },
+        "blocked": { "type": "integer", "minimum": 0, "description": "Outgoing answers stopped by the leak scan" }
+      }
+    }
+  }
+}

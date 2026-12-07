@@ -1,0 +1,100 @@
+"""Dana's side (port 8001): the gateway, the Guard's draft, the mandate, the screens' commands."""
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
+
+from .events import EventBus
+from .gateway import Gateway, MandateError
+
+bus = EventBus("dana")
+gateway = Gateway(bus)
+app = FastAPI(title="SpotReality · Dana's side")
+
+
+class DraftIn(BaseModel):
+    purpose: str = "car_claim"
+    requested: list[str] = []
+
+
+class SignIn(BaseModel):
+    purpose: str = "car_claim"
+    items: list[str]
+
+
+class DecisionIn(BaseModel):
+    request_id: str
+    item: str
+    accept: bool
+
+
+@app.get("/api/health")
+def health() -> dict:
+    return {"ok": True, "side": "dana"}
+
+
+@app.get("/api/events")
+def events() -> StreamingResponse:
+    return StreamingResponse(bus.stream(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@app.get("/api/state")
+def state() -> dict:
+    m = gateway.mandate
+    return {
+        "mandate": None if m is None else {
+            "mandate_id": m.mandate_id, "purpose": m.purpose, "items": sorted(m.items),
+            "reserved_for_expert": sorted(m.reserved_for_expert), "used": m.used,
+            "budget": m.budget, "revoked": m.revoked, "expires_at": m.expires_at,
+        },
+        "leaks": gateway.leaks,
+        "blocked": gateway.blocked,
+        "pending": [{"request_id": r, "item": i} for (r, i) in gateway.pending],
+    }
+
+
+@app.post("/api/mandate/draft")
+def draft(body: DraftIn) -> dict:
+    try:
+        return gateway.draft(body.purpose, body.requested)
+    except MandateError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/mandate/sign")
+def sign(body: SignIn) -> dict:
+    try:
+        m = gateway.sign(body.purpose, body.items)
+    except MandateError as e:
+        raise HTTPException(400, str(e))
+    return {"mandate_id": m.mandate_id}
+
+
+@app.post("/api/mandate/revoke")
+def revoke() -> dict:
+    try:
+        gateway.revoke()
+    except MandateError as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True}
+
+
+@app.post("/api/inspector/decision")
+def decision(body: DecisionIn) -> dict:
+    try:
+        return gateway.resolve(body.request_id, body.item, body.accept)
+    except MandateError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/control/reset")
+def reset() -> dict:
+    gateway.reset()
+    return {"ok": True}
+
+
+@app.post("/a2a/request")
+def a2a_request(request: dict) -> dict:
+    """The insurer's agent calls this. TODO(P1, spike S4): real A2A transport + signed envelope."""
+    return gateway.handle(request)

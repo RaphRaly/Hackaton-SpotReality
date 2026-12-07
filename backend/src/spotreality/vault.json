@@ -1,0 +1,15 @@
+{
+  "_comment": "Fictional data. Every value is unique so the leak scan can recognise it anywhere (canaries).",
+  "vehicle.plate": "12-345-67",
+  "vehicle.vin": "WVWZZZ1KZ6W612305",
+  "vehicle.drivable": false,
+  "vehicle.damage_report": "Front bumper and right headlight destroyed, radiator leaking (claim 5 Dec 2026)",
+  "vehicle.crash_location": "32.7940N 35.0220E at 2026-12-05T08:41",
+  "vehicle.odometer": 87431,
+  "vehicle.service_history": "Last service 14 Sep 2026 at Garage Tikun Haifa, brakes replaced",
+  "vehicle.location_history": "Nightly parking 32.8155N 34.9893E, weekdays 32.7766N 35.0231E 08:30-17:30",
+  "health.er_report": "Rambam ER 5 Dec 2026: mild whiplash, discharged same day",
+  "bank.balance": "48,213.57 EUR",
+  "address.full": "17 Rehov HaGefen, Haifa",
+  "driver.birth_date": "1991-03-14"
+}
