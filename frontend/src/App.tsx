@@ -1,0 +1,76 @@
+import AiBubble from "./components/AiBubble";
+import Home from "./pages/Home";
+import Inbox from "./pages/Inbox";
+import Profile from "./pages/Profile";
+import Scenario from "./pages/Scenario";
+import Settings from "./pages/Settings";
+import { StoreProvider, useRoute, useStore } from "./store";
+import { Icon } from "./ui";
+
+const NAV = [
+  { page: "home", href: "#home", label: "Home", icon: "home" },
+  { page: "inbox", href: "#inbox", label: "Conversations", icon: "chat" },
+  { page: "profile", href: "#profile", label: "Profile", icon: "user" },
+] as const;
+
+export default function App() {
+  return (
+    <StoreProvider>
+      <Shell />
+    </StoreProvider>
+  );
+}
+
+function Shell() {
+  const route = useRoute();
+  const st = useStore();
+  const active = route.page === "scenario" ? "home" : route.page;
+
+  return (
+    <div className="min-h-dvh pb-24 md:pb-10">
+      <header className="sticky top-0 z-30 border-b border-line bg-white/90 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
+          <a href="#home" className="flex items-center gap-2 text-ink">
+            <span className="text-pen"><Icon name="shield" size={28} stroke={2} /></span>
+            <span className="text-2xl font-extrabold wide">Gateway</span>
+          </a>
+          <nav aria-label="Main" className="ml-4 hidden gap-1 md:flex">
+            {NAV.map((n) => (
+              <a key={n.page} href={n.href} aria-current={active === n.page ? "page" : undefined} className={`flex min-h-11 items-center gap-2 rounded-xl px-3 font-semibold ${active === n.page ? "bg-pen-soft text-pen-ink" : "text-mute hover:text-ink"}`}>
+                <Icon name={n.icon} size={20} />{n.label}
+              </a>
+            ))}
+          </nav>
+          <div className="ml-auto flex items-center gap-2">
+            <a href="#settings" aria-label="Settings" className={`flex h-11 w-11 items-center justify-center rounded-full ${route.page === "settings" ? "bg-pen-soft text-pen-ink" : "hover:bg-line-soft"}`}><Icon name="gear" /></a>
+            <a href="#profile" aria-label="Your profile" className="hidden h-10 w-10 items-center justify-center rounded-full bg-ink text-sm font-bold text-white sm:flex">DL</a>
+          </div>
+        </div>
+      </header>
+
+      {st.toast && (
+        <div role="status" className="fixed top-20 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full bg-ink px-5 py-3 font-semibold text-white shadow-lg animate-rise">
+          <span className="text-[#8FE0B5]"><Icon name="check" size={18} stroke={2.6} /></span>{st.toast}
+        </div>
+      )}
+
+      <main className="px-4 pt-6 sm:px-6 md:pt-10">
+        {route.page === "home" && <Home />}
+        {route.page === "inbox" && <Inbox id={route.id} />}
+        {route.page === "scenario" && <Scenario id={route.id ?? "accident"} />}
+        {route.page === "profile" && <Profile />}
+        {route.page === "settings" && <Settings />}
+      </main>
+
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
+        {NAV.map((n) => (
+          <a key={n.page} href={n.href} aria-current={active === n.page ? "page" : undefined} className={`flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs font-semibold ${active === n.page ? "text-pen" : "text-mute"}`}>
+            <Icon name={n.icon} size={24} />{n.label}
+          </a>
+        ))}
+      </nav>
+
+      <AiBubble />
+    </div>
+  );
+}
