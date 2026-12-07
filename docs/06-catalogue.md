@@ -1,7 +1,8 @@
 # Le catalogue de la démo
 
 > Décidé le 2026-12-07 à partir de `research/03-ancrage-sinistre-auto.md` (PR #1).
-> Ce fichier fait foi pour le coffre, les règles OPA et les tests. Vocabulaire : `GLOSSARY.md`.
+> Mis à jour le 2026-12-07 au soir avec l'architecture finale de l'équipe (`team/final-decisions.md`) : domaine « personnel », éléments dérivés, modèle de finalité.
+> Ce fichier fait foi pour le coffre, les règles OPA, le Guard, l'Inspector et les tests. Vocabulaire : `GLOSSARY.md`.
 
 ## Les éléments
 
@@ -17,8 +18,34 @@
 | `vehicle.location_history` | véhicule | **jamais** | **jamais** |
 | `health.er_report` | soins | oui | **jamais** |
 | `bank.balance` | banque | **jamais** | **jamais** |
+| `address.full` | personnel | non : l'Inspector propose `address.city` | non |
+| `driver.birth_date` | personnel | non : l'Inspector propose `driver.age_over_24` | non |
 
 `vehicle.dtc_codes` (codes de diagnostic) est proposé par la recherche, mais il est hors démo et ne sera ajouté que s'il reste du temps.
+
+## Les éléments dérivés (Inspector)
+
+Un élément dérivé est **calculé par du code** à partir d'un élément du coffre. Il est toujours plus petit que l'original. L'Inspector le propose à Dana avec une explication du risque, mais il n'écrit jamais de valeur lui-même.
+
+| Élément d'origine | Élément dérivé | Calcul | Ce qu'on évite |
+|---|---|---|---|
+| `address.full` | `address.city` | la ville seule | domicile exact, absences |
+| `driver.birth_date` | `driver.age_over_24` | booléen | âge exact, identité |
+
+Si Dana refuse la proposition, l'élément est **retenu**, et le reste de la réponse part. L'assureur reçoit « élément retenu par l'utilisatrice ».
+
+## Le modèle de finalité (Guard)
+
+Une finalité choisie dans une liste fermée correspond à **la liste des éléments attendus**. Le modèle est généré une fois par un LLM, relu, puis figé dans le repo. Sur scène, le Guard lit le modèle figé, sans LLM.
+
+| Finalité | Éléments attendus |
+|---|---|
+| `car_claim` | `vehicle.plate`, `vehicle.vin`, `vehicle.drivable`, `vehicle.damage_report`, `vehicle.crash_location`, `health.er_report`, `address.city`, `driver.age_over_24` |
+
+Règles, étape 5 de la passerelle :
+- **au mandat** : on continue ;
+- **hors mandat mais attendu** : on demande à Dana, et si elle accepte, elle signe une extension ;
+- **ni au mandat ni attendu** : **refus net**, avec l'alerte du Guard « non attendu pour un sinistre auto », sans demander à Dana.
 
 ## Trois décisions
 
@@ -54,3 +81,5 @@ Une atténuation ne donne jamais plus que ce que détient l'agent qui la fait. O
 | `vehicle.service_history` | expert, avec le mandat dérivé | **autorisé** | dans le mandat dérivé |
 | `health.er_report` | expert | refusé | retiré par l'atténuation |
 | mandat modifié pour y ajouter `bank.balance` | assureur | refusé | signature invalide |
+| `address.full` | assureur | proposé : `address.city` | l'Inspector explique ; Dana accepte ou retient l'élément |
+| une instruction glissée dans un champ autre que la note | assureur | refusé | hors schéma |
