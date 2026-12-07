@@ -20,12 +20,12 @@ export default defineConfig(({ mode }) => ({
     port: 5173,
     proxy: {
       "/dana/api": {
-        target: "http://127.0.0.1:8001",
+        target: process.env.DANA_URL || "http://127.0.0.1:8001",
         rewrite: (p) => p.replace(/^\/dana/, ""),
         // A getter: read on every request, so the token is picked up even if Dana starts after this server.
         headers: { get "X-Owner-Token"() { return ownerToken(); } },
       },
-      "/insurer/api": { target: "http://127.0.0.1:8002", rewrite: (p) => p.replace(/^\/insurer/, "") },
+      "/insurer/api": { target: process.env.INSURER_URL || "http://127.0.0.1:8002", rewrite: (p) => p.replace(/^\/insurer/, "") },
     },
   },
 }));

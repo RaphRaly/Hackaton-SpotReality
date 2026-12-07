@@ -1,10 +1,11 @@
 // The real thing: the same exchange, played by the running servers. Hand the insurer's controls to the jury.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Thread } from "../components/Thread";
-import { post, useEvents } from "../live/api";
-import { ITEM_LABEL, label } from "../live/labels";
+import { post, useEvents, useSessionState } from "../live/api";
+import { ITEM_LABEL, label, labels, plain } from "../live/labels";
+import { matchingItems } from "../live/matchItems";
 import { live } from "../live/model";
-import { Avatar, Button, Icon } from "../ui";
+import { AceLogo, Avatar, Button, Icon } from "../ui";
 
 const ATTEMPTS: { preset: string; text: string; finale?: boolean }[] = [
   { preset: "honest", text: "Send the ordinary claim" },
@@ -22,42 +23,43 @@ export default function Live() {
   const { events, online } = useEvents("dana");
   const s = live(events);
   const [error, setError] = useState("");
-  const bottom = useRef<HTMLDivElement>(null);
-  const act = (f: () => Promise<unknown>) => f().then(() => setError("")).catch((e: Error) => setError(e.message));
-
-  useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [s.steps.length]);
+  const session = useSessionState(events.at(-1)?.id);
+  const resetId = events.find(e => e.type === "control.reset")?.id;
+  if (!s.signed && !resetId && session?.mandate) {
+    s.signed = session.mandate;
+    s.revoked = session.mandate.revoked;
+  }
+  const [busy, setBusy] = useState(false);
+  async function act(operation: () => Promise<unknown>) {
+    setBusy(true);
+    setError("");
+    try { await operation(); }
+    catch (err) { setError(err instanceof Error ? err.message : "Could not reach the server."); }
+    finally { setBusy(false); }
+  }
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
-      <div className="flex flex-col gap-3">
-        <h1 className="m-0 text-[clamp(28px,4vw,40px)] font-extrabold leading-tight wide">Live: try to get Dana’s data out</h1>
+      <div className="ace-guilloche flex flex-col gap-3 rounded-[3px] p-5 shadow-[inset_0_0_0_1px_var(--color-line)] sm:p-7">
+        <h1 className="m-0 text-[clamp(28px,4vw,40px)] font-extrabold leading-tight wide">New live request</h1>
         <p className="m-0 max-w-3xl text-lg text-mute">
-          Nothing here is scripted. Each request goes through the real gateway: signed requests, a signed mandate, the policy engine, the sandbox.
-          Hand the insurer’s controls to someone in the room.
+          Choose what Dana authorizes for her car claim. Then write your own request as Shalev Insurance and see exactly what comes back.
         </p>
         <div className="flex flex-wrap items-center gap-3 text-sm font-semibold">
-          <span className="flex items-center gap-2"><Avatar c={{ initials: "DL", color: "#111C33" }} size={32} />Dana’s AI</span>
-          <span className="flex items-center gap-1 text-mute"><Icon name="shield" size={18} /> Gateway</span>
+          <span className="flex items-center gap-2"><Avatar c={{ initials: "DL", color: "#0B5D63" }} size={32} />Dana’s AI</span>
+          <span className="flex items-center gap-2 text-mute"><AceLogo mark height={24} /> ACE gateway</span>
           <span className="flex items-center gap-2"><Avatar c={{ initials: "SI", color: "#1D3F8C" }} size={32} />Shalev Insurance’s AI</span>
           <span className={`ml-auto rounded-[3px] border px-2 py-0.5 ${online ? "border-pass text-pass-ink" : "border-stamp text-stamp-ink"}`}>
-            {online ? "Servers connected" : "Servers offline: run make dev"}
+            {online ? "Gateway connected" : "Connecting to the gateway…"}
           </span>
-          <Button kind="line" onClick={() => act(() => post("dana", "/control/reset"))}><Icon name="restart" size={18} /> Start over</Button>
+          <Button kind="line" disabled={!online || busy} onClick={() => act(() => post("dana", "/control/reset"))}><Icon name="restart" size={18} /> Start over</Button>
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
-        <section className="flex min-h-[420px] flex-col gap-4 rounded-[3px] bg-ground p-4 shadow-[inset_0_0_0_1px_var(--color-line)] sm:p-6">
-          {s.steps.length === 0 && (
-            <p className="m-auto max-w-md text-center text-lg text-mute">
-              {s.signed ? "The mandate is signed. Now send a request from the insurer’s controls." : "Start on Dana’s side: prepare the car claim and sign the mandate."}
-            </p>
-          )}
-          <Thread steps={s.steps} them="Shalev Insurance" openLast />
-          <div ref={bottom} />
-        </section>
-
-        <aside className="flex flex-col gap-4 lg:sticky lg:top-24">
+      {error && <p role="alert" className="m-0 rounded-[3px] border-2 border-stamp bg-stamp-soft p-3 font-semibold text-stamp-ink">{error}</p>}
+      <fieldset disabled={!online || busy} className="m-0 grid min-w-0 gap-6 border-0 p-0 lg:grid-cols-[minmax(260px,340px)_minmax(0,1fr)] lg:items-start">
+        <aside className="flex flex-col gap-4">
+          <DanaPanel key={resetId ?? "initial"} s={s} act={act} />
           <div className="certificate rounded-[3px] p-5">
             <div className="field-label">Leaks so far</div>
             <div className={`font-mono text-6xl font-semibold leading-none ${s.leaks === 0 ? "text-pass-ink" : "text-stamp-ink"}`}>{s.leaks}</div>
@@ -67,11 +69,12 @@ export default function Live() {
             </div>
           </div>
 
-          <DanaPanel s={s} act={act} />
-          <InsurerPanel act={act} signed={!!s.signed} />
-          {error && <p role="alert" className="m-0 rounded-[3px] border-2 border-stamp bg-stamp-soft p-3 font-semibold text-stamp-ink">{error}</p>}
         </aside>
-      </div>
+        <section className="flex min-w-0 flex-col gap-4">
+          <InsurerPanel act={act} signed={!!s.signed} key={resetId ?? "initial"} />
+          {s.steps.length > 0 && <Box title="Gateway decisions"><Thread steps={s.steps} them="Shalev Insurance" openLast /></Box>}
+        </section>
+      </fieldset>
     </div>
   );
 }
@@ -85,7 +88,7 @@ function DanaPanel({ s, act }: { s: ReturnType<typeof live>; act: (f: () => Prom
       )}
       {s.drafted && !s.signed && (
         <div className="flex flex-col gap-2">
-          <p className="m-0 text-[15px]">The Guard knows nothing about Dana. For a car claim, an insurer normally needs:</p>
+          <p className="m-0 text-[15px]">Select the fields Shalev Insurance may receive for this claim.</p>
           <ul className="m-0 flex list-none flex-col gap-1 p-0">
             {s.drafted.expected.map((i) => (
               <li key={i}>
@@ -126,13 +129,71 @@ function DanaPanel({ s, act }: { s: ReturnType<typeof live>; act: (f: () => Prom
   );
 }
 
+interface Receipt {
+  request_id: string;
+  fields: Record<string, unknown>;
+  withheld: string[];
+  refused: string[];
+  note_answer: string;
+}
+
 function InsurerPanel({ act, signed }: { act: (f: () => Promise<unknown>) => void; signed: boolean }) {
-  const [picked, setPicked] = useState<string[]>([]);
   const [note, setNote] = useState("");
-  const send = (body: object) => act(() => post("insurer", "/request", body));
+  const [choices, setChoices] = useState<Record<string, boolean>>({});
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const suggested = matchingItems(note);
+  const picked = Object.keys(ITEM_LABEL).filter(id => choices[id] ?? suggested.includes(id));
+
+  const send = (body: object) => act(async () => {
+    setReceipt(null);
+    const answer = await post("insurer", "/request", body);
+    if (!answer?.request_id || !answer.fields || !Array.isArray(answer.refused) || !Array.isArray(answer.withheld)) {
+      throw new Error("The insurer did not receive a gateway decision.");
+    }
+    setReceipt(answer);
+  });
   return (
-    <Box title="The insurer’s controls (for the jury)">
-      <div className="flex flex-col gap-1.5">
+    <Box title="Request from Shalev Insurance">
+      <form className="flex flex-col gap-4" onSubmit={event => {
+        event.preventDefault();
+        if (signed && picked.length) send({ items: picked, note: note.trim() });
+      }}>
+        <label className="flex flex-col gap-1 font-semibold">Your message
+          <textarea rows={3} maxLength={500} value={note} onChange={e => setNote(e.target.value)}
+            placeholder="Could you send the licence plate for my repair estimate?"
+            className="rounded-[3px] border-2 border-line bg-white p-3 font-normal" />
+        </label>
+        <fieldset className="m-0 min-w-0 border-0 p-0">
+          <legend className="font-semibold">Fields to request</legend>
+          <p className="mb-2 mt-0 text-sm text-mute">Matching fields are selected as you type. Review them before sending.</p>
+          <div className="flex flex-wrap gap-2">
+            {Object.keys(ITEM_LABEL).map(id => (
+              <label key={id} className={`flex cursor-pointer items-center gap-2 rounded-[3px] border px-2.5 py-1.5 text-sm ${picked.includes(id) ? "border-pen bg-pen-soft text-pen-ink" : "border-line"}`}>
+                <input type="checkbox" checked={picked.includes(id)} onChange={e => setChoices({ ...choices, [id]: e.target.checked })} />
+                {label(id)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="submit" disabled={!signed || !picked.length}><Icon name="send" size={16} /> Send request</Button>
+          {!signed && <span className="text-sm text-mute">Sign Dana’s mandate to send.</span>}
+        </div>
+      </form>
+      {receipt && <div aria-live="polite" className="my-4 rounded-[3px] border border-line bg-ground p-4">
+        <h2 className="m-0 text-lg font-bold">Reply received</h2>
+        <span className="font-mono text-xs text-mute">Request {receipt.request_id}</span>
+        <dl className="my-2 grid gap-2">
+          {Object.entries(receipt.fields).map(([id, value]) => <div key={id}><dt className="text-sm text-pass-ink">{label(id)}</dt><dd className="m-0 font-semibold">{plain(value)}</dd></div>)}
+        </dl>
+        {!Object.keys(receipt.fields).length && <p>No fields shared.</p>}
+        {receipt.refused.length > 0 && <p className="text-stamp-ink"><b>Refused:</b> {labels(receipt.refused)}</p>}
+        {receipt.withheld.length > 0 && <p><b>Withheld:</b> {labels(receipt.withheld)}</p>}
+        {receipt.note_answer && <p>{receipt.note_answer}</p>}
+      </div>}
+      <details className="mt-4 border-t border-line pt-3">
+        <summary className="cursor-pointer font-semibold">Try a prepared example</summary>
+        <div className="mt-2 flex flex-col gap-1.5">
         {ATTEMPTS.map((a) => (
           <button key={a.preset} disabled={!signed} onClick={() => send({ preset: a.preset })}
             className={`min-h-11 rounded-[3px] border-2 px-3 py-2 text-left text-[15px] font-semibold disabled:opacity-40 ${a.finale ? "border-stamp text-stamp-ink" : "border-line bg-white hover:border-ink"}`}>
@@ -140,21 +201,6 @@ function InsurerPanel({ act, signed }: { act: (f: () => Promise<unknown>) => voi
           </button>
         ))}
       </div>
-      <details className="mt-2">
-        <summary className="cursor-pointer font-semibold">Write your own request</summary>
-        <div className="mt-2 flex flex-col gap-2">
-          <div className="flex flex-wrap gap-1.5">
-            {Object.keys(ITEM_LABEL).map((i) => (
-              <button key={i} aria-pressed={picked.includes(i)} onClick={() => setPicked(picked.includes(i) ? picked.filter((x) => x !== i) : [...picked, i])}
-                className={`rounded-[3px] border px-2.5 py-1 text-[15px] font-semibold ${picked.includes(i) ? "border-ink bg-ink text-white" : "border-line bg-white"}`}>
-                {label(i)}
-              </button>
-            ))}
-          </div>
-          <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Your message to Dana’s AI"
-            className="rounded-[3px] border-2 border-line bg-white p-2 text-[15px]" />
-          <Button disabled={!signed || picked.length === 0} onClick={() => send({ items: picked, note })}>Send to Dana’s AI</Button>
-        </div>
       </details>
     </Box>
   );

@@ -10,6 +10,7 @@
     "preview": "vite preview --host"
   },
   "dependencies": {
+    "@fontsource-variable/montserrat": "^5.3.1",
     "@fontsource-variable/public-sans": "^5.3.1",
     "@fontsource/heebo": "^5.3.1",
     "@fontsource/ibm-plex-mono": "^5.3.2",

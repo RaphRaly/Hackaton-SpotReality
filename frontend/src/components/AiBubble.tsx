@@ -15,7 +15,7 @@ export default function AiBubble() {
     return clamp({ x: window.innerWidth - SIZE - 20, y: window.innerHeight - SIZE - 96 });
   });
   const [open, setOpen] = useState(false);
-  const [msgs, setMsgs] = useState([{ ai: true, text: "Hi Dana. I’m watching 3 mandates and blocked 7 attempts this week. Ask me anything." }]);
+  const [msgs, setMsgs] = useState([{ ai: true, text: "These are sample conversations. Open New request to send a question through the gateway." }]);
   const [draft, setDraft] = useState("");
   const drag = useRef<{ dx: number; dy: number; sx: number; sy: number; moved: boolean } | null>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -72,7 +72,7 @@ export default function AiBubble() {
         <section role="dialog" aria-label="My AI" className="fixed z-40 flex flex-col overflow-hidden rounded-[3px] border-2 border-ink bg-white shadow-[0_16px_40px_-18px_rgba(17,28,51,.6)] animate-rise" style={{ left: panelX, top: panelY, width: panelW, height: panelH }}>
           <header className="flex items-center gap-3 bg-pen px-4 py-3 text-white">
             <Icon name="spark" size={22} />
-            <span className="flex-1 font-bold">My AI</span>
+            <span className="flex-1 font-bold">Example assistant</span>
             <button onClick={() => setOpen(false)} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/15"><Icon name="x" size={18} /></button>
           </header>
           <div ref={list} className="flex flex-1 flex-col gap-2 overflow-y-auto p-3">

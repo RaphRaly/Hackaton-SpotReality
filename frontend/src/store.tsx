@@ -7,6 +7,7 @@ export type Route = { page: "home" | "live" | "inbox" | "scenario" | "case" | "p
 
 function parse(hash: string): Route {
   const h = hash.replace(/^#\/?/, "");
+  if (h === "inbox-new") return { page: "live" };
   if (h.startsWith("inbox-")) return { page: "inbox", id: h.slice(6) };
   if (h.startsWith("case-")) return { page: "case", id: h.slice(5) };
   if (h.startsWith("scenario-")) return { page: "scenario", id: h.slice(9) };

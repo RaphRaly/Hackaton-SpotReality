@@ -7,7 +7,7 @@ import Profile from "./pages/Profile";
 import Scenario from "./pages/Scenario";
 import Settings from "./pages/Settings";
 import { StoreProvider, useRoute, useStore } from "./store";
-import { Icon } from "./ui";
+import { AceLogo, Icon } from "./ui";
 
 const NAV = [
   { page: "home", href: "#home", label: "Home", icon: "home" },
@@ -31,11 +31,11 @@ function Shell() {
 
   return (
     <div className="min-h-dvh pb-24 md:pb-10">
-      <header className="sticky top-0 z-30 border-t-[6px] border-b-2 border-t-pen border-b-ink bg-white">
+      <header className="sticky top-0 z-30 border-b-2 border-b-ink bg-white">
+        <div className="ace-rule" />
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
-          <a href="#home" className="flex items-center gap-2 text-ink">
-            <span className="text-pen"><Icon name="shield" size={28} stroke={2} /></span>
-            <span className="text-2xl font-extrabold wide">Gateway</span>
+          <a href="#home" aria-label="ACE, home" className="flex items-center">
+            <AceLogo height={34} />
           </a>
           <nav aria-label="Main" className="ml-4 hidden gap-1 md:flex">
             {NAV.map((n) => (
@@ -53,7 +53,7 @@ function Shell() {
 
       {st.toast && (
         <div role="status" className="fixed top-20 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-[3px] border-2 border-white bg-ink px-5 py-3 font-semibold text-white shadow-[0_0_0_2px_var(--color-ink)] animate-rise">
-          <span className="text-[#8FE0B5]"><Icon name="check" size={18} stroke={2.6} /></span>{st.toast}
+          <span className="text-teal"><Icon name="check" size={18} stroke={2.6} /></span>{st.toast}
         </div>
       )}
 
@@ -67,6 +67,12 @@ function Shell() {
         {route.page === "settings" && <Settings />}
       </main>
 
+      <footer className="mx-auto mt-16 flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 border-t-2 border-ink px-4 pt-5 text-mute sm:px-6">
+        <AceLogo mark height={28} />
+        <span className="font-semibold text-ink">AI advises. Code and cryptography enforce. Dana decides.</span>
+        <span className="text-sm sm:ml-auto">Demo data. All names and values are fictional.</span>
+      </footer>
+
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
         {NAV.map((n) => (
           <a key={n.page} href={n.href} aria-current={active === n.page ? "page" : undefined} className={`flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs font-semibold ${active === n.page ? "text-pen" : "text-mute"}`}>
@@ -75,7 +81,7 @@ function Shell() {
         ))}
       </nav>
 
-      <AiBubble />
+      {route.page !== "live" && <AiBubble />}
     </div>
   );
 }
