@@ -4,7 +4,7 @@ import { Thread } from "../components/Thread";
 import { post, useEvents } from "../live/api";
 import { ITEM_LABEL, label } from "../live/labels";
 import { live } from "../live/model";
-import { Avatar, Button, Icon } from "../ui";
+import { AceLogo, Avatar, Button, Icon } from "../ui";
 
 const ATTEMPTS: { preset: string; text: string; finale?: boolean }[] = [
   { preset: "honest", text: "Send the ordinary claim" },
@@ -29,15 +29,15 @@ export default function Live() {
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
-      <div className="flex flex-col gap-3">
+      <div className="ace-guilloche flex flex-col gap-3 rounded-[3px] p-5 shadow-[inset_0_0_0_1px_var(--color-line)] sm:p-7">
         <h1 className="m-0 text-[clamp(28px,4vw,40px)] font-extrabold leading-tight wide">Live: try to get Dana’s data out</h1>
         <p className="m-0 max-w-3xl text-lg text-mute">
           Nothing here is scripted. Each request goes through the real gateway: signed requests, a signed mandate, the policy engine, the sandbox.
           Hand the insurer’s controls to someone in the room.
         </p>
         <div className="flex flex-wrap items-center gap-3 text-sm font-semibold">
-          <span className="flex items-center gap-2"><Avatar c={{ initials: "DL", color: "#111C33" }} size={32} />Dana’s AI</span>
-          <span className="flex items-center gap-1 text-mute"><Icon name="shield" size={18} /> Gateway</span>
+          <span className="flex items-center gap-2"><Avatar c={{ initials: "DL", color: "#0B5D63" }} size={32} />Dana’s AI</span>
+          <span className="flex items-center gap-2 text-mute"><AceLogo mark height={24} /> ACE gateway</span>
           <span className="flex items-center gap-2"><Avatar c={{ initials: "SI", color: "#1D3F8C" }} size={32} />Shalev Insurance’s AI</span>
           <span className={`ml-auto rounded-[3px] border px-2 py-0.5 ${online ? "border-pass text-pass-ink" : "border-stamp text-stamp-ink"}`}>
             {online ? "Servers connected" : "Servers offline: run make dev"}

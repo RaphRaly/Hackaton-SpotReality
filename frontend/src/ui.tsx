@@ -27,6 +27,31 @@ const PATHS: Record<string, ReactNode> = {
   restart: <><path d="M4 4v6h6" /><path d="M5.5 15a7 7 0 1 0 1.6-7.4L4 10" /></>,
 };
 
+/* The ACE logo: a hexagon split in two (the two agents, deep and light teal), the gap between them (the gateway),
+   an ace of spades in the middle. Paths from the team's logo0/logo1.svg; the spade is cut out of the halves,
+   so it shows the background. tone "light" = ink strokes for light backgrounds, "dark" = white strokes. */
+const SPADE = "M30 19.5C26.5 23.5 20.5 26.8 20.5 31.2C20.5 34.4 23.2 36.2 26 35.4C27.1 35.1 27.7 34.3 28 33.6L26.5 40.3Q26.3 41.5 27.5 41.5H32.5Q33.7 41.5 33.5 40.3L32 33.6C32.3 34.3 32.9 35.1 34 35.4C36.8 36.2 39.5 34.4 39.5 31.2C39.5 26.8 33.5 23.5 30 19.5Z";
+const HALF_L = "M29 10.4L9.8 20.1Q8 21 8 23V41Q8 43 9.8 43.9L29 53.6V41.5H27.5Q26.3 41.5 26.5 40.3L28 33.6C27.7 34.3 27.1 35.1 26 35.4C23.2 36.2 20.5 34.4 20.5 31.2C20.5 26.8 26.5 23.5 29 20.5V10.4Z";
+const HALF_R = "M31 10.4L50.2 20.1Q52 21 52 23V41Q52 43 50.2 43.9L31 53.6V41.5H32.5Q33.7 41.5 33.5 40.3L32 33.6C32.3 34.3 32.9 35.1 34 35.4C36.8 36.2 39.5 34.4 39.5 31.2C39.5 26.8 33.5 23.5 31 20.5V10.4Z";
+const WORD = [
+  "M64 46L74.2 19.2Q74.8 18 76.2 18H77.8Q79.2 18 79.8 19.2L90 46H83.6L81.6 40.2H72.4L70.4 46H64ZM77 24.4L74.1 34.8H79.9L77 24.4Z",
+  "M120 23.6C117.6 20.1 113.6 18 109 18C101.3 18 95 24.3 95 32C95 39.7 101.3 46 109 46C113.6 46 117.6 43.9 120 40.4L115.2 37C113.7 39.1 111.5 40.2 109 40.2C104.5 40.2 100.8 36.5 100.8 32C100.8 27.5 104.5 23.8 109 23.8C111.5 23.8 113.7 24.9 115.2 27L120 23.6Z",
+  "M128 18H148V23.4H132V29.2H145.5V34.4H132V40.6H148V46H128Q126 46 126 44V20Q126 18 128 18Z",
+];
+
+export function AceLogo({ tone = "light", mark = false, height = 36, className = "" }: { tone?: "light" | "dark"; mark?: boolean; height?: number; className?: string }) {
+  const ink = tone === "dark" ? "#FFFFFF" : "#14161A";
+  const box = mark ? [8, 10, 44, 44] : [8, 10, 141, 44];
+  return (
+    <svg viewBox={box.join(" ")} height={height} width={(height * box[2]) / box[3]} role="img" aria-label="ACE" className={`shrink-0 ${className}`}>
+      <path d={HALF_L} fill="#0B5D63" />
+      <path d={HALF_R} fill="#5FC1C8" />
+      <path d={SPADE} fill="none" stroke={ink} strokeWidth={mark ? 1.6 : 1.4} strokeLinejoin="round" />
+      {!mark && WORD.map((d, i) => <path key={i} d={d} fill={ink} fillRule="evenodd" />)}
+    </svg>
+  );
+}
+
 export function Icon({ name, size = 22, stroke = 1.9, className = "" }: { name: string; size?: number; stroke?: number; className?: string }) {
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
@@ -75,12 +100,15 @@ export function Stamp({ verdict, className = "" }: { verdict: Verdict; className
   return <span className={`stamp stamp-${verdict} ${className}`}>{VERDICT_STAMP[verdict]}</span>;
 }
 
-export function Button({ children, onClick, kind = "primary", type = "button", className = "", disabled }: { children: ReactNode; onClick?: () => void; kind?: "primary" | "ghost" | "danger" | "line"; type?: "button" | "submit"; className?: string; disabled?: boolean }) {
+export function Button({ children, onClick, kind = "primary", type = "button", className = "", disabled }: { children: ReactNode; onClick?: () => void; kind?: "primary" | "ghost" | "danger" | "line" | "bright" | "ondark"; type?: "button" | "submit"; className?: string; disabled?: boolean }) {
   const k = {
     primary: "bg-pen text-white hover:bg-pen-ink",
     ghost: "bg-transparent text-ink hover:bg-line-soft",
     danger: "bg-stamp text-white",
     line: "border-2 border-mute bg-white text-ink hover:border-ink",
+    // on the dark .ace-band
+    bright: "bg-teal text-ink hover:bg-white",
+    ondark: "border-2 border-band-mute bg-transparent text-white hover:border-white hover:bg-white/10",
   }[kind];
   return (
     <button type={type} onClick={onClick} disabled={disabled} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 font-semibold transition-colors disabled:opacity-40 ${k} ${className}`}>
