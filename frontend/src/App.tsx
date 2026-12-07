@@ -1,6 +1,7 @@
 import AiBubble from "./components/AiBubble";
 import Home from "./pages/Home";
 import Inbox from "./pages/Inbox";
+import Case from "./pages/Case";
 import Live from "./pages/Live";
 import Profile from "./pages/Profile";
 import Scenario from "./pages/Scenario";
@@ -26,7 +27,7 @@ export default function App() {
 function Shell() {
   const route = useRoute();
   const st = useStore();
-  const active = route.page === "scenario" ? "home" : route.page;
+  const active = route.page === "scenario" || route.page === "case" ? "home" : route.page;
 
   return (
     <div className="min-h-dvh pb-24 md:pb-10">
@@ -61,6 +62,7 @@ function Shell() {
         {route.page === "live" && <Live />}
         {route.page === "inbox" && <Inbox id={route.id} />}
         {route.page === "scenario" && <Scenario id={route.id ?? "accident"} />}
+        {route.page === "case" && <Case n={Number(route.id) || 1} />}
         {route.page === "profile" && <Profile />}
         {route.page === "settings" && <Settings />}
       </main>

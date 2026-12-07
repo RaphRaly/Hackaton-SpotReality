@@ -1,9 +1,9 @@
-import { contactById, SCENARIOS } from "../data";
+import { CASES } from "../cases";
+import { contactById } from "../data";
+import { OriginBadge } from "./Case";
 import { go, useStore } from "../store";
 import { Avatar, Button, Icon } from "../ui";
 
-const TONE_BADGE: Record<string, string> = { ok: "bg-pass-soft text-pass-ink", block: "bg-stamp-soft text-stamp-ink", ask: "bg-flag-soft text-flag-ink" };
-const SCENE_ICON: Record<string, string> = { accident: "car", trap: "alert", rental: "house", sale: "car" };
 
 export default function Home() {
   const st = useStore();
@@ -51,30 +51,31 @@ export default function Home() {
         </section>
       )}
 
-      {/* concrete situations */}
-      <section id="scenarios" className="flex flex-col gap-4">
+      {/* the ten cases */}
+      <section id="cases" className="flex flex-col gap-6">
         <div className="flex flex-col gap-1">
-          <h2 className="m-0 text-2xl font-extrabold wide">See it in real situations</h2>
-          <p className="m-0 text-mute">Each one plays message by message. Tap a gateway decision to see why.</p>
+          <h2 className="m-0 text-2xl font-extrabold wide">Ten cases, and what stays home</h2>
+          <p className="m-0 max-w-2xl text-mute">Five already happened or were measured. Five are the risks we built against. Each one: without us, with us, and what is built today.</p>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {SCENARIOS.map((s) => {
-            const c = contactById(s.contact);
-            return (
-              <a key={s.id} href={`#scenario-${s.id}`} className="group flex rounded-3xl bg-white shadow-[0_0_0_1px_var(--color-line)] transition-shadow hover:shadow-[0_0_0_2px_var(--color-pen)]">
-                <span className="flex flex-1 flex-col gap-3 p-5">
-                  <span className="flex items-center justify-between gap-3">
-                    <span className={`flex items-center gap-2 rounded-[3px] border border-current/30 px-3 py-1 text-sm font-semibold ${TONE_BADGE[s.tone]}`}><Icon name={SCENE_ICON[s.id]} size={16} />{s.tag}</span>
-                    <Avatar c={c} size={34} />
-                  </span>
-                  <span className="text-xl font-bold leading-snug">{s.title}</span>
-                  <span className="text-base leading-relaxed text-mute">{s.situation}</span>
-                  <span className="mt-auto flex items-center gap-2 font-semibold text-pen group-hover:underline"><Icon name="play" size={14} /> Play the scenario</span>
-                </span>
-              </a>
-            );
-          })}
-        </div>
+        {[{ h: "It already happened", list: CASES.filter((c) => c.origin !== "risk") }, { h: "The risks we stop", list: CASES.filter((c) => c.origin === "risk") }].map((g) => (
+          <div key={g.h} className="flex flex-col gap-3">
+            <h3 className="m-0 text-lg font-bold">{g.h}</h3>
+            <ol className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
+              {g.list.map((c) => (
+                <li key={c.n}>
+                  <a href={`#case-${c.n}`} className="group flex h-full gap-3 rounded-[3px] bg-white p-4 shadow-[0_0_0_1px_var(--color-line)] hover:shadow-[0_0_0_2px_var(--color-ink)]">
+                    <span className="font-mono text-3xl font-semibold leading-none text-mute">{c.n}</span>
+                    <span className="flex min-w-0 flex-col gap-2">
+                      <OriginBadge c={c} />
+                      <span className="text-lg font-bold leading-snug group-hover:underline">{c.title}</span>
+                      <span className="mt-auto text-[15px] text-mute"><b className="text-pass-ink">Kept home:</b> {c.saved}</span>
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ))}
       </section>
     </div>
   );
