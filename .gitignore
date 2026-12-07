@@ -1,0 +1,26 @@
+# macOS
+.DS_Store
+
+# Secrets (clé Gemini, etc.)
+.env
+.env.*
+!.env.example
+
+# Python (backend/, uv)
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Front (frontend/, Vite)
+node_modules/
+dist/
+
+# Certificats et clés générés (CA locale mTLS, clés Ed25519)
+*.pem
+*.key
+*.crt
+
+# Sandbox Wasm (Rust)
+target/
