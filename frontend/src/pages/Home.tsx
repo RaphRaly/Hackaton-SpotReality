@@ -2,7 +2,8 @@ import { CASES } from "../cases";
 import { contactById } from "../data";
 import { OriginBadge } from "./Case";
 import { go, useStore } from "../store";
-import { Avatar, Button, Icon } from "../ui";
+import { AceLogo, Avatar, Button, Icon } from "../ui";
+import aceToken from "../assets/ace-token.webp";
 
 
 export default function Home() {
@@ -13,25 +14,33 @@ export default function Home() {
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-10">
       {/* one sentence, one status */}
-      <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-end">
-        <div className="flex flex-col gap-4">
-          <h1 className="m-0 max-w-[18ch] text-[clamp(34px,5.2vw,58px)] font-extrabold leading-[1.02] tracking-tight wide">
+      <section className="ace-band grid gap-6 rounded-[4px] p-6 sm:p-10 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-center lg:py-8">
+        <div className="flex flex-col gap-5">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <AceLogo tone="dark" height={34} />
+            <span className="border-l border-band-mute/50 pl-4 text-base font-semibold text-band-mute">AI advises. Code and cryptography enforce. <span className="text-teal">Dana decides.</span></span>
+          </div>
+          <h1 className="m-0 max-w-[20ch] text-[clamp(32px,4.4vw,52px)] font-extrabold leading-[1.06] wide">
             Your AI shares the answer, never your data.
           </h1>
-          <p className="m-0 max-w-xl text-lg text-mute">It talks to insurers, landlords and buyers for you. A gateway checks every question against what you signed.</p>
+          <p className="m-0 max-w-xl text-lg text-band-mute">It talks to insurers, landlords and buyers for you. A gateway checks every question against what you signed.</p>
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => go("scenario-accident")}><Icon name="play" size={16} /> See it in action</Button>
-            <Button kind="line" onClick={() => go("inbox-new")}><Icon name="plus" size={18} /> New request</Button>
+            <Button kind="bright" onClick={() => go("scenario-accident")}><Icon name="play" size={16} /> See it in action</Button>
+            <Button kind="ondark" onClick={() => go("inbox-new")}><Icon name="plus" size={18} /> New request</Button>
           </div>
         </div>
-        <div className="certificate flex items-center gap-5 rounded-[3px] p-6">
-          <div className="flex flex-col">
-            <span className="font-mono text-7xl font-semibold leading-none text-pass-ink">0</span>
-            <span className="text-sm font-semibold text-mute">leaks this week</span>
-          </div>
-          <div className="flex flex-col gap-1 border-l border-line pl-5 text-[17px]">
-            <span><b>7</b> attempts blocked</span>
-            <a href="#profile" className="text-ink underline-offset-2 hover:underline"><b>{active}</b> contacts have access</a>
+        <div className="flex flex-col items-center">
+          {/* the ACE mark as a token: teal enamel halves, a silver spade (Blender render) */}
+          <img src={aceToken} alt="" width={670} height={640} className="ace-token -mb-6 hidden h-auto w-[230px] lg:block xl:w-[250px]" />
+          <div className="certificate relative flex w-full items-center gap-5 rounded-[3px] p-5">
+            <div className="flex flex-col">
+              <span className="font-mono text-7xl font-semibold leading-none text-pass-ink">0</span>
+              <span className="text-sm font-semibold text-mute">leaks this week</span>
+            </div>
+            <div className="flex flex-col gap-1 border-l border-line pl-5 text-[17px]">
+              <span><b>7</b> attempts blocked</span>
+              <a href="#profile" className="text-ink underline-offset-2 hover:underline"><b>{active}</b> contacts have access</a>
+            </div>
           </div>
         </div>
       </section>

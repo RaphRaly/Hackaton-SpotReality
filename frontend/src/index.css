@@ -1,36 +1,49 @@
 @import "@fontsource-variable/public-sans/wght.css";
+@import "@fontsource-variable/montserrat/wght.css";
 @import "@fontsource/ibm-plex-mono/500.css";
 @import "@fontsource/ibm-plex-mono/600.css";
 @import "tailwindcss";
 
 /*
-  Register: a filled-in official form.
-  - "Form print" (mute, line): the slate-blue ink a form is pre-printed in: labels and rules.
-  - "Ink": the navy-black of what was typed into it: values, headings.
-  - pen = registry blue for Dana's side and actions; stamp red = refused; pass green = cleared; flag amber = needs Dana.
-  Contrast on white: ink 17.0:1, mute 7.6:1 (6.5:1 on ground), pen 9.8:1, stamp 6.6:1, pass 6.5:1, flag 5.4:1, every -ink on its -soft above 6.8:1.
+  ACE: an official document printed in the logo's inks.
+  - Brand: deep teal #0B5D63 (pen: Dana's side, actions, links), light teal #5FC1C8 (teal: accents on dark only;
+    2.0:1 on white, so never text on a light ground) and ink #14161A (the wordmark).
+  - "Form print" (mute, line): a teal-grey slate for labels and rules. Ground: paper with a teal cast.
+  - Verdicts stay off the brand hue: stamp red = refused (hue 4), flag amber = needs Dana (hue 35), and pass = cleared
+    is a leaf green (hue 93), 90 degrees away from the brand teal (hue 184), so "cleared" never reads as "brand".
+    Every verdict also carries its word and icon, so colour is never the only cue.
+  Contrast (WCAG): ink 18.1:1 on white, 15.7:1 on ground; mute 8.1:1, 7.0:1 on ground, 6.0:1 over the hex pattern;
+  pen 7.6:1 (white on pen 7.6:1); stamp 6.6:1; pass 6.5:1; flag 5.4:1; every -ink on its -soft 6.8:1 or more.
+  Dark band: white 15.2:1, band-mute 9.9:1, teal 7.2:1, ink on a teal button 8.6:1; over the guilloche lines 8.1 and 5.3:1.
 */
 @theme {
-  --color-ground: #e9eef1;
-  --color-ink: #111c33;
-  --color-mute: #43566b;
-  --color-line: #a3b2c0;
-  --color-line-soft: #e1e7ec;
-  --color-pen: #1d3f8c;
-  --color-pen-ink: #142f6b;
-  --color-pen-soft: #e1e8f4;
+  --color-ground: #ebf0f0;
+  --color-paper: #f7fafa;
+  --color-ink: #14161a;
+  --color-mute: #40535a;
+  --color-line: #a1b4b6;
+  --color-line-soft: #dde6e6;
+  --color-pen: #0b5d63;
+  --color-pen-ink: #07454a;
+  --color-pen-soft: #dbeff0;
+  --color-teal: #5fc1c8;
+  --color-band: #0c2a2e;
+  --color-band-mute: #b9d6d8;
   --color-stamp: #b42318;
   --color-stamp-ink: #8f1c13;
   --color-stamp-soft: #fbe9e6;
-  --color-pass: #1e6b3c;
-  --color-pass-ink: #17552f;
-  --color-pass-soft: #e3f1e7;
+  --color-pass: #3a6a12;
+  --color-pass-ink: #2c520c;
+  --color-pass-soft: #ebf3dd;
   --color-flag: #9a5b00;
   --color-flag-ink: #7a4700;
   --color-flag-soft: #fcf0d6;
 
-  /* Public Sans: the US government design system face, plain and legible at distance. Plex Mono: typed-in reference numbers and counters. */
+  /* Public Sans: the US government design system face, plain and legible at distance (body text).
+     Montserrat: wide, heavy and geometric like the ACE wordmark (headings, through .wide or font-display).
+     Plex Mono: typed-in reference numbers and counters. All bundled: no network on stage. */
   --font-sans: "Public Sans Variable", "Public Sans", system-ui, sans-serif;
+  --font-display: "Montserrat Variable", "Montserrat", "Public Sans Variable", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
   /* Paper has corners: the app's rounded-* utilities shrink to form-like radii (rounded-full is untouched). */
@@ -50,11 +63,12 @@
   }
 }
 
-html { background: var(--color-ground); color: var(--color-ink); }
+/* The page ground: paper with the logo's split hexagons printed faintly on it (deep teal lines at 10%). */
+html { background: var(--color-ground) url("./assets/hex-tile.svg") 0 0 / 51.96px 90px; color: var(--color-ink); }
 body { margin: 0; font-family: var(--font-sans); font-weight: 450; -webkit-font-smoothing: antialiased; }
 b, strong { font-weight: 700; }
-/* Headings: Public Sans has no width axis, so "wide" now means a tight, heavy set. */
-.wide { letter-spacing: -0.015em; }
+/* Headings: set in the display face, the wordmark's wide geometric cut. */
+.wide { font-family: var(--font-display); letter-spacing: -0.02em; }
 :focus-visible { outline: 3px solid var(--color-pen); outline-offset: 2px; }
 
 /* A form field label: printed in form ink, sentence case. */
@@ -67,6 +81,50 @@ b, strong { font-weight: 700; }
   border: 2px solid var(--color-ink);
   box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 4px var(--color-ink);
 }
+
+/* ---------- ACE brand surfaces (opt-in classes, usable on any page) ---------- */
+
+/* The logo's two halves as a rule: deep teal | gap | light teal. Put it on an empty block (height from the class). */
+.ace-rule { height: 6px; background: linear-gradient(90deg, var(--color-pen) 0 calc(50% - 2px), transparent calc(50% - 2px) calc(50% + 2px), var(--color-teal) calc(50% + 2px)); }
+
+/* Dark teal band, a passport cover: guilloche rosette top right, woven guilloche rope along the bottom.
+   Text on it: white, text-band-mute or text-teal. Use the dark logo (AceLogo tone="dark") on it. */
+.ace-band {
+  color: #fff;
+  background-color: var(--color-band);
+  background-image:
+    url("./assets/guilloche-rosette-dark.svg"),
+    url("./assets/guilloche-band-dark.svg"),
+    radial-gradient(120% 140% at 85% 0%, rgb(11 93 99 / 0.9), transparent 60%);
+  background-repeat: no-repeat, repeat-x, no-repeat;
+  background-position: right -90px top -170px, left -40px bottom -70px, 0 0;
+  background-size: 640px 640px, 360px 200px, 100% 100%;
+}
+.ace-band :focus-visible { outline-color: var(--color-teal); }
+/* The rendered ACE token (Blender, transparent webp) resting on the band. Static: nothing moves. */
+.ace-token { filter: drop-shadow(0 18px 22px rgb(0 0 0 / 0.45)); }
+
+/* Light security paper: a faint deep-teal guilloche on off-white, for page headers (Live, case pages). */
+.ace-guilloche {
+  background-color: var(--color-paper);
+  background-image: url("./assets/guilloche-rosette-light.svg"), url("./assets/guilloche-band-light.svg");
+  background-repeat: no-repeat, repeat-x;
+  background-position: right -150px center, left bottom -125px;
+  background-size: 520px 520px, 360px 200px;
+}
+
+/* The ground's hexagon print, for a section that sits on another colour. */
+.ace-hex { background-image: url("./assets/hex-tile.svg"); background-size: 51.96px 90px; }
+
+/* A large faint spade, filled with fine lines like a paper watermark. Combine with .certificate (keeps its white). */
+.ace-watermark {
+  background-image: url("./assets/spade-watermark.svg");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: auto 88%;
+}
+
+/* ---------- Stamps and decisions ---------- */
 
 /* The rubber stamp: the gateway's decision. The only uppercase text in the app, because stamps are. */
 .stamp {

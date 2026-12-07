@@ -21,7 +21,7 @@ export default function Case({ n }: { n: number }) {
 
   return (
     <article className="mx-auto flex max-w-6xl flex-col gap-8">
-      <div className="flex flex-col gap-3">
+      <div className="ace-guilloche flex flex-col gap-3 rounded-[3px] p-5 shadow-[inset_0_0_0_1px_var(--color-line)] sm:p-7">
         <button onClick={() => go("home")} className="flex min-h-11 w-fit items-center gap-1 rounded-lg pr-3 font-semibold text-mute hover:text-ink">
           <Icon name="back" size={20} /> All ten cases
         </button>
@@ -69,7 +69,7 @@ export default function Case({ n }: { n: number }) {
         </div>
       </section>
 
-      <section className="certificate flex flex-col gap-2 rounded-[3px] p-6">
+      <section className="certificate ace-watermark flex flex-col gap-2 rounded-[3px] p-6 pr-28">
         <div className="field-label">The result</div>
         <p className="m-0 text-xl font-bold leading-snug">{c.result}</p>
         <p className="m-0 text-mute"><b className="text-ink">Kept home:</b> {c.saved}. <b className="text-ink">Stopped by:</b> {c.stoppedBy}.</p>
