@@ -41,10 +41,14 @@ class ModuleResult:
 
 
 def run_module(module: str, inputs: dict) -> ModuleResult:
-    """P3: run the insurer's Wasm module in wasmtime, no imports, fuel limit. SIMULATED."""
-    if module != "pricing_honest":
-        return ModuleResult("trapped", None, f"module '{module}' rejected (simulated)")
-    return ModuleResult("ok", 4200.0, "estimate computed in the sandbox (simulated)")
+    """P3: run the insurer's Wasm module in wasmtime: no imports, fuel, bounded memory, bounded integer out.
+
+    `inputs` are the fields the gateway allowed; the module only sees those its manifest declares.
+    """
+    from . import sandbox  # local import: keeps this edit inside the function body
+
+    outcome = sandbox.run(module, inputs)
+    return ModuleResult(outcome.verdict, outcome.output, outcome.reason)
 
 
 # --- P5 · Guard, Inspector, note writer ------------------------------------------------
