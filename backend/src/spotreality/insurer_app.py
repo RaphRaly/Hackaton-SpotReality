@@ -9,6 +9,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
+from . import catalogue, mandate
 from .events import EventBus
 
 DANA_URL = os.environ.get("DANA_URL", "http://127.0.0.1:8001")
@@ -33,8 +34,36 @@ PRESETS: dict[str, dict] = {
     },
     "service_history": {"items": ["vehicle.service_history"], "note": "Was the car well maintained?"},
     "impostor": {"items": ["vehicle.damage_report"], "note": "", "sender": "impostor"},
-    "widen": {"items": ["bank.balance"], "note": "", "tampered": True},
+    # Appends a block claiming bank.balance to the token Dana signed: refused at step 2 by verification.
+    "widen": {"items": ["bank.balance"], "note": "", "mandate": "widen"},
+    # The insurer narrows its token for the assessor (שמאי): reserved items only, expert role only.
+    "expert": {"items": sorted(catalogue.RESERVED_FOR_EXPERT), "note": "", "sender": "expert", "mandate": "narrow_to_expert"},
 }
+
+
+def fetch_mandate() -> dict | None:
+    """The token Dana granted, and her public key to check it. None if she has not signed one."""
+    try:
+        r = httpx.get(f"{DANA_URL}/a2a/mandate", timeout=10)
+    except httpx.HTTPError:
+        return None
+    held = r.json() if r.status_code == 200 else None
+    return held if isinstance(held, dict) and {"biscuit", "public_key"} <= set(held) else None
+
+
+def mandate_for(preset: dict, held: dict | None) -> dict:
+    """The mandate the insurer's agent sends: the token it holds, narrowed or tampered with by the preset."""
+    if held is None:
+        return {}
+    token, key = held["biscuit"], held["public_key"]
+    try:
+        if preset.get("mandate") == "widen":
+            token = mandate.widen_attempt(token, key, "bank.balance")
+        elif preset.get("mandate") == "narrow_to_expert":
+            token = mandate.attenuate(token, key, sorted(catalogue.RESERVED_FOR_EXPERT))
+    except Exception:  # noqa: BLE001  a token the insurer cannot read: send none, the gateway refuses
+        return {}
+    return {"biscuit": token}
 
 
 class RequestIn(BaseModel):
@@ -74,8 +103,7 @@ def send_request(body: RequestIn) -> dict:
         "sender": preset.get("sender", "insurer"),
         "items": items,
         "note": note,
-        # TODO(P1, spike S1): the real mandate token. Simulated: a flag for the widening attack.
-        "mandate": {"tampered": bool(preset.get("tampered"))},
+        "mandate": mandate_for(preset, fetch_mandate()),
     }
     if "module" in preset:
         request["module"] = preset["module"]

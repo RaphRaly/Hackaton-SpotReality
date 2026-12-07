@@ -11,7 +11,7 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import catalogue, ports
+from . import catalogue, mandate, ports
 from .events import EventBus
 
 VAULT_PATH = Path(__file__).with_name("vault.json")
@@ -34,6 +34,7 @@ class Mandate:
     reserved_for_expert: frozenset[str]
     expires_at: float
     budget: int
+    token: str = ""  # the Biscuit Dana signed (base64); the insurer fetches it at GET /a2a/mandate
     used: int = 0
     revoked: bool = False
 
@@ -85,6 +86,8 @@ class Gateway:
                 raise MandateError(f"never shareable: {item}")
         if purpose not in catalogue.PURPOSE_TEMPLATES:
             raise MandateError(f"unknown purpose: {purpose}")
+        if self.mandate is not None:  # a new mandate replaces the old one: its token must stop working
+            mandate.authority().revoke(self.mandate.token)
         self.mandate = Mandate(
             mandate_id=uuid.uuid4().hex[:12],
             recipient=recipient,
@@ -95,6 +98,8 @@ class Gateway:
             budget=budget,
         )
         m = self.mandate
+        m.token = mandate.authority().mint(mandate_id=m.mandate_id, recipient=m.recipient, purpose=m.purpose,
+                                           items=m.items, reserved=m.reserved_for_expert, expires_at=m.expires_at)
         self.bus.publish("mandate.signed", {
             "mandate_id": m.mandate_id, "recipient": m.recipient, "purpose": m.purpose,
             "items": sorted(m.items), "reserved_for_expert": sorted(m.reserved_for_expert),
@@ -105,10 +110,13 @@ class Gateway:
     def revoke(self) -> None:
         if self.mandate is None:
             raise MandateError("no mandate to revoke")
+        mandate.authority().revoke(self.mandate.token)
         self.mandate.revoked = True
         self.bus.publish("mandate.revoked", {"mandate_id": self.mandate.mandate_id})
 
     def reset(self) -> None:
+        if self.mandate is not None:
+            mandate.authority().revoke(self.mandate.token)
         self.mandate = None
         self.leaks = self.blocked = 0
         self.pending.clear()
@@ -142,11 +150,11 @@ class Gateway:
             return self._refuse_all(rid, 2, "mandate_signature", signature.reason, items)
         self._step(rid, 2, "mandate_signature", "pass", signature.reason)
 
-        # Step 3: revocation and expiry.
-        if m.revoked:
-            return self._refuse_all(rid, 3, "revocation_and_expiry", "mandate revoked by Dana", items)
-        if time.time() > m.expires_at:
-            return self._refuse_all(rid, 3, "revocation_and_expiry", "mandate expired", items)
+        # Step 3: revocation (Dana's deny list) and the expiry she signed.
+        token = request.get("mandate")
+        inactive = mandate.authority().check_active(token, time.time())
+        if inactive:
+            return self._refuse_all(rid, 3, "revocation_and_expiry", inactive, items)
         self._step(rid, 3, "revocation_and_expiry", "pass", "mandate active")
 
         # Step 4: request budget.
@@ -155,12 +163,13 @@ class Gateway:
         m.used += 1
         self._step(rid, 4, "budget", "pass", f"request {m.used} of {m.budget}")
 
-        # Step 5: mandate and Guard, item by item.
+        # Step 5: mandate and Guard, item by item. What the token grants this sender's role, per Biscuit.
+        granted = mandate.authority().granted(token, request["sender"], time.time())
         expected = ports.expected(m.purpose)
         passed, derive, withheld, refused = [], [], [], []
         for item in items:
             label = catalogue.PURPOSE_LABELS.get(m.purpose, m.purpose)
-            if item in m.items:
+            if item in granted:
                 passed.append(item)
                 self._step(rid, 5, "mandate_and_guard", "pass", "in the mandate", item)
             elif item in catalogue.RESERVED_FOR_EXPERT:
@@ -206,7 +215,7 @@ class Gateway:
         note_answer = ports.write_note(context, note) if note else ""
         self._step(rid, 8, "note", "pass", "note answered from allowed items only" if note else "no note")
 
-        return self._send(rid, fields, note_answer, withheld, refused, allowed=set(m.items))
+        return self._send(rid, fields, note_answer, withheld, refused, allowed=set(granted))
 
     def resolve(self, rid: str, item: str, accept: bool) -> dict:
         """Dana's answer to an Inspector proposal."""
