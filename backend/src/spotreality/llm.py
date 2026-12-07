@@ -32,7 +32,7 @@ ENV_FILE = Path(__file__).resolve().parents[2] / ".env"  # backend/.env
 TRANSPORT: httpx.BaseTransport | None = None  # tests install an httpx.MockTransport here
 
 DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
-DEFAULT_MODEL = "gemini-3.8-flash"
+DEFAULT_MODEL = "gemini-3.5-flash"  # S3, 2026-12-07: 3.8/3.7-flash refuse reasoning_effort=minimal (400) and 3.8 was overloaded (503)
 DEFAULT_REASONING_EFFORT = "minimal"  # accepted by Gemini 2.5 and 3; thinking cannot be fully off on 3
 DEFAULT_TIMEOUT_S = 4.0
 COOLDOWN_S = 30.0  # after a failure, skip the LLM for a while: one slow call on stage, not one per request
