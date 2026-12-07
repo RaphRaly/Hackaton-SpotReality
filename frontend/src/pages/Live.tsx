@@ -58,7 +58,7 @@ export default function Live() {
         </section>
 
         <aside className="flex flex-col gap-4 lg:sticky lg:top-24">
-          <div className="certificate rounded-[3px] p-5">
+          <div className="certificate ace-watermark rounded-[3px] p-5">
             <div className="field-label">Leaks so far</div>
             <div className={`font-mono text-6xl font-semibold leading-none ${s.leaks === 0 ? "text-pass-ink" : "text-stamp-ink"}`}>{s.leaks}</div>
             <div className="mt-2 grid grid-cols-2 gap-2 text-sm font-semibold text-mute">
