@@ -2,7 +2,7 @@
 
 Ten steps per request (README, "The gateway"). Any error refuses the request: fail closed.
 Spike-dependent parts call ports.py (simulated until P1, P3, P5 replace them).
-TODO(P2, spike S5): step 5's mandate check moves to OPA (policy/gateway.rego).
+Step 5 is decided by OPA (policy/gateway.rego via policy.py): if OPA fails, every item is refused.
 """
 
 import json
@@ -13,6 +13,7 @@ from pathlib import Path
 
 from . import catalogue, ports
 from .events import EventBus
+from .policy import MandateView, OpaPolicy
 
 VAULT_PATH = Path(__file__).with_name("vault.json")
 REQUEST_KEYS = {"request_id", "sender", "items", "note", "mandate", "module"}
@@ -56,6 +57,7 @@ class Gateway:
     leaks: int = 0
     blocked: int = 0
     pending: dict[tuple[str, str], _Pending] = field(default_factory=dict)
+    policy: OpaPolicy = field(default_factory=OpaPolicy)
 
     # --- Mandate (Dana's phone) --------------------------------------------------------
 
@@ -155,28 +157,15 @@ class Gateway:
         m.used += 1
         self._step(rid, 4, "budget", "pass", f"request {m.used} of {m.budget}")
 
-        # Step 5: mandate and Guard, item by item.
-        expected = ports.expected(m.purpose)
+        # Step 5: mandate and Guard, item by item. OPA decides (policy/gateway.rego); OPA down = all refused.
+        decisions = self.policy.decide(MandateView(m.purpose, m.recipient, m.items, m.reserved_for_expert, m.revoked), items)
         passed, derive, withheld, refused = [], [], [], []
         for item in items:
-            label = catalogue.PURPOSE_LABELS.get(m.purpose, m.purpose)
-            if item in m.items:
-                passed.append(item)
-                self._step(rid, 5, "mandate_and_guard", "pass", "in the mandate", item)
-            elif item in catalogue.RESERVED_FOR_EXPERT:
-                refused.append(item)
-                self._step(rid, 5, "mandate_and_guard", "refuse", "reserved for the expert (assessor)", item)
-            elif _derived(item) in m.items:
-                derive.append(item)
-                self._step(rid, 5, "mandate_and_guard", "derive", f"only {_derived(item)} is in the mandate", item)
-            elif item in expected and item not in catalogue.NEVER:
-                withheld.append(item)
-                self._step(rid, 5, "mandate_and_guard", "ask", "expected for this purpose: waiting for Dana", item)
-            else:
-                refused.append(item)
-                reason = f"not expected for a {label}" + (", and never shared" if item in catalogue.NEVER else "")
-                self.bus.publish("guard.alert", {"request_id": rid, "item": item, "purpose": m.purpose, "reason": reason})
-                self._step(rid, 5, "mandate_and_guard", "refuse", reason, item)
+            d = decisions[item]
+            {"pass": passed, "derive": derive, "ask": withheld, "refuse": refused}[d.verdict].append(item)
+            if d.alert:
+                self.bus.publish("guard.alert", {"request_id": rid, "item": item, "purpose": m.purpose, "reason": d.reason})
+            self._step(rid, 5, "mandate_and_guard", d.verdict, d.reason, item)
 
         # Step 6: build the answer from the vault, field by field, without any LLM.
         fields = {item: self.vault[item] for item in passed}
@@ -252,11 +241,6 @@ class Gateway:
 
     def _publish_counter(self) -> None:
         self.bus.publish("leaks.counter", {"count": self.leaks, "blocked": self.blocked})
-
-
-def _derived(item: str) -> str | None:
-    d = catalogue.DERIVATIONS.get(item)
-    return d.derived_item if d else None
 
 
 def _derivable_into(expected: frozenset[str]) -> set[str]:

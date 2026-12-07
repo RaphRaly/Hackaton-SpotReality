@@ -1,5 +1,5 @@
 # SpotReality: one command per need. Python 3.12 via uv, Node 24, OPA.
-.PHONY: install dev dana insurer screens test test-backend test-policy build-screens
+.PHONY: install dev dana insurer screens test test-backend test-policy policy-data build-screens
 
 install:
 	cd backend && uv sync
@@ -25,6 +25,10 @@ test-backend:
 
 test-policy:
 	opa test policy/ -v
+
+# OPA's copy of the catalogue (policy/catalogue.json), regenerated from catalogue.py. A test catches drift.
+policy-data:
+	cd backend && uv run python -m spotreality.policy
 
 build-screens:
 	cd frontend && npm run build

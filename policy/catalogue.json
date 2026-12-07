@@ -1,0 +1,49 @@
+{
+  "spotreality": {
+    "catalogue": {
+      "items": {
+        "address.city": "personal",
+        "address.full": "personal",
+        "bank.balance": "bank",
+        "driver.age_over_24": "personal",
+        "driver.birth_date": "personal",
+        "health.er_report": "health",
+        "vehicle.crash_location": "vehicle",
+        "vehicle.damage_report": "vehicle",
+        "vehicle.drivable": "vehicle",
+        "vehicle.location_history": "vehicle",
+        "vehicle.odometer": "vehicle",
+        "vehicle.plate": "vehicle",
+        "vehicle.service_history": "vehicle",
+        "vehicle.vin": "vehicle"
+      },
+      "never": [
+        "bank.balance",
+        "vehicle.location_history"
+      ],
+      "reserved_for_expert": [
+        "vehicle.odometer",
+        "vehicle.service_history"
+      ],
+      "purpose_templates": {
+        "car_claim": [
+          "address.city",
+          "driver.age_over_24",
+          "health.er_report",
+          "vehicle.crash_location",
+          "vehicle.damage_report",
+          "vehicle.drivable",
+          "vehicle.plate",
+          "vehicle.vin"
+        ]
+      },
+      "purpose_labels": {
+        "car_claim": "car insurance claim"
+      },
+      "derivations": {
+        "address.full": "address.city",
+        "driver.birth_date": "driver.age_over_24"
+      }
+    }
+  }
+}
