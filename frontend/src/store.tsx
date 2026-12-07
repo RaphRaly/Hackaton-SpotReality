@@ -1,15 +1,15 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { PROFILE, type Level, type ProfileItem, type Step } from "./data";
 
-// ---------- hash router: #home, #inbox, #inbox-noa, #scenario-trap, #profile, #settings ----------
+// ---------- hash router: #home, #live, #inbox, #inbox-noa, #scenario-trap, #profile, #settings ----------
 
-export type Route = { page: "home" | "inbox" | "scenario" | "profile" | "settings"; id?: string };
+export type Route = { page: "home" | "live" | "inbox" | "scenario" | "profile" | "settings"; id?: string };
 
 function parse(hash: string): Route {
   const h = hash.replace(/^#\/?/, "");
   if (h.startsWith("inbox-")) return { page: "inbox", id: h.slice(6) };
   if (h.startsWith("scenario-")) return { page: "scenario", id: h.slice(9) };
-  if (h === "inbox" || h === "profile" || h === "settings") return { page: h };
+  if (h === "live" || h === "inbox" || h === "profile" || h === "settings") return { page: h };
   return { page: "home" };
 }
 
