@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from spotreality import catalogue, policy
+from spotreality import identity
 from spotreality.events import EventBus
 from spotreality.gateway import Gateway
 from spotreality.policy import UNAVAILABLE, MandateView, OpaPolicy
@@ -171,8 +172,8 @@ def test_gateway_without_opa_refuses_everything(monkeypatch):
     monkeypatch.setenv("SPOTREALITY_OPA_BIN", "/nonexistent/opa")
     gw = Gateway(EventBus("dana"))
     gw.sign("car_claim", TEST_MANDATE)
-    answer = gw.handle({"request_id": "r", "sender": "insurer", "items": ["vehicle.plate", "address.full", "vehicle.vin"],
-                        "note": "", "mandate": {"biscuit": gw.mandate.token}})
+    answer = gw.handle(identity.sign_request({"request_id": "r", "sender": "insurer", "items": ["vehicle.plate", "address.full", "vehicle.vin"],
+                        "note": "", "mandate": {"biscuit": gw.mandate.token}}, "insurer"))
     assert answer["fields"] == {} and answer["withheld"] == []
     assert answer["refused"] == ["address.full", "vehicle.plate", "vehicle.vin"]
     step5 = [e["payload"] for e in gw.bus.history if e["type"] == "step.decided" and e["payload"]["step"] == 5]

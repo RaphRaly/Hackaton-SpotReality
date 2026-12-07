@@ -18,10 +18,13 @@ class Verdict:
 
 
 def verify_sender(request: dict) -> Verdict:
-    """P1: signed request, Agent Card, fresh nonce. SIMULATED: trusts the `sender` field."""
-    if request.get("sender") == "impostor":
-        return Verdict(False, "signature does not match the insurer's Agent Card")
-    return Verdict(True, "sender signature valid (simulated)")
+    """P1: signed request against the pinned Agent Card, audience, fresh timestamp, single-use nonce. REAL."""
+    from . import identity  # local import: the change stays inside this function body
+    try:
+        check = identity.verify(request)
+    except Exception:
+        return Verdict(False, "sender identity could not be checked")
+    return Verdict(check.ok, check.reason)
 
 
 def verify_mandate(mandate_token: dict, request: dict) -> Verdict:

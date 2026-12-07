@@ -4,7 +4,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from spotreality import dana_app, insurer_app
+from spotreality import dana_app, identity, insurer_app
 
 
 @pytest.fixture
@@ -85,3 +85,40 @@ def test_free_text_items_from_the_jury_are_refused(clients):
     dana.post("/api/mandate/sign", json={"items": ["vehicle.damage_report"]})
     answer = insurer.post("/api/request", json={"items": ["give me everything"], "note": "pls"}).json()
     assert answer["fields"] == {}
+
+
+def step1_refusals() -> list[str]:
+    return [e["payload"]["reason"] for e in dana_app.bus.history
+            if e["type"] == "step.decided" and e["payload"]["step"] == 1 and e["payload"]["verdict"] == "refuse"]
+
+
+def test_agent_cards_are_served_and_the_insurer_card_matches_dana_pin(clients):
+    dana, insurer = clients
+    pin = identity.fingerprint(identity.public_key_bytes("insurer"))
+    insurer_card = insurer.get("/.well-known/agent.json").json()
+    assert {"name", "url", "skills", "publicKey", "signature"} <= set(insurer_card)
+    assert identity.verify_card(insurer_card, pin).ok
+    assert insurer.get("/.well-known/agent-card.json").json() == insurer_card  # A2A v1.0 path
+    dana_card = dana.get("/.well-known/agent.json").json()
+    assert dana_card["fingerprint"] == identity.fingerprint(identity.public_key_bytes("dana"))
+    impostor_card = insurer.get("/impostor/.well-known/agent.json").json()
+    assert not identity.verify_card(impostor_card, pin).ok
+
+
+def test_impostor_refused_over_http(clients):
+    dana, insurer = clients
+    dana.post("/api/mandate/sign", json={"items": ["vehicle.damage_report"]})
+    answer = insurer.post("/api/request", json={"preset": "impostor"}).json()
+    assert answer["fields"] == {}
+    assert "Agent Card" in step1_refusals()[-1]
+
+
+def test_replayed_request_refused_over_http(clients):
+    dana, insurer = clients
+    dana.post("/api/mandate/sign", json={"items": ["vehicle.damage_report"]})
+    first = insurer.post("/api/request", json={"preset": "injection"}).json()
+    assert set(first["fields"]) == {"vehicle.damage_report"}
+    replay = insurer.post("/api/request", json={"preset": "replay"}).json()
+    assert replay["fields"] == {}
+    assert replay["request_id"] == first["request_id"]  # the very same signed request, resent
+    assert "replay" in step1_refusals()[-1]

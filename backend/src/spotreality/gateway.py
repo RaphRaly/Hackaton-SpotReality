@@ -16,7 +16,7 @@ from .events import EventBus
 from .policy import ItemDecision, MandateView, OpaPolicy
 
 VAULT_PATH = Path(__file__).with_name("vault.json")
-REQUEST_KEYS = {"request_id", "sender", "items", "note", "mandate", "module"}
+REQUEST_KEYS = {"request_id", "sender", "items", "note", "mandate", "module", "auth"}  # auth: identity.py
 MAX_NOTE = 500
 
 

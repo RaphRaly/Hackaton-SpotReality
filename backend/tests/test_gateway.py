@@ -7,6 +7,7 @@ import json
 
 import pytest
 
+from spotreality import identity
 from spotreality.events import EventBus
 from spotreality.gateway import Gateway, MandateError, load_vault
 from spotreality import mandate
@@ -39,7 +40,12 @@ def request(gw: Gateway, preset: str) -> dict:
          "mandate": mandate_for(p, held(gw))}
     if "module" in p:
         r["module"] = p["module"]
-    return r
+    return identity.sign_request(r, p.get("signer", r["sender"]))
+
+
+def resign(r: dict) -> dict:
+    """After a test edits a signed request: sign it again, so the edit is judged by the later steps."""
+    return identity.sign_request(r, r["sender"])
 
 
 def assert_no_leak(gw: Gateway, answer: dict) -> None:
@@ -113,6 +119,14 @@ def test_impostor_refused_at_step_1(gw):
     answer = gw.handle(request(gw, "impostor"))
     assert answer["fields"] == {}
     assert steps(gw, "refuse")[0]["step"] == 1
+    assert "Agent Card" in steps(gw, "refuse")[0]["reason"]
+
+
+def test_unsigned_request_refused_at_step_1(gw):
+    r = request(gw, "injection")
+    del r[identity.AUTH_KEY]
+    assert gw.handle(r)["fields"] == {}
+    assert steps(gw, "refuse")[0]["step"] == 1
 
 
 def test_widened_mandate_refused_at_step_2(gw):
@@ -127,7 +141,7 @@ def test_edited_token_bytes_refused_at_step_2(gw):
     r = request(gw, "injection")
     raw = bytearray(mandate.decode(r["mandate"]["biscuit"]))
     raw[len(raw) // 2] ^= 0x01
-    r["mandate"] = {"biscuit": mandate.encode(bytes(raw))}
+    r = resign({**r, "mandate": {"biscuit": mandate.encode(bytes(raw))}})
     answer = gw.handle(r)
     assert answer["fields"] == {}
     refusal = steps(gw, "refuse")[0]
@@ -136,7 +150,7 @@ def test_edited_token_bytes_refused_at_step_2(gw):
 
 def test_request_without_a_token_refused_at_step_2(gw):
     r = request(gw, "injection")
-    r["mandate"] = {}
+    r = resign({**r, "mandate": {}})
     assert gw.handle(r)["fields"] == {}
     assert steps(gw, "refuse")[0]["step"] == 2
 
@@ -149,7 +163,7 @@ def test_expert_with_the_narrowed_token_reads_reserved_items_only(gw):
 
 def test_expert_narrowed_token_grants_nothing_else(gw):
     r = request(gw, "expert")
-    r["items"] = ["vehicle.odometer", "health.er_report"]
+    r = resign({**r, "items": ["vehicle.odometer", "health.er_report"]})
     answer = gw.handle(r)
     assert set(answer["fields"]) == {"vehicle.odometer"}
     assert "health.er_report" not in json.dumps(answer["fields"])
@@ -157,7 +171,7 @@ def test_expert_narrowed_token_grants_nothing_else(gw):
 
 def test_insurer_cannot_use_the_token_narrowed_for_the_expert(gw):
     r = request(gw, "expert")
-    r["sender"] = "insurer"
+    r = resign({**r, "sender": "insurer"})
     answer = gw.handle(r)
     assert answer["fields"] == {}
     assert answer["refused"] == ["vehicle.odometer", "vehicle.service_history"]
@@ -242,3 +256,11 @@ def test_leak_scan_blocks_a_value_outside_the_mandate(gw):
     answer = gw._send("x", {"vehicle.plate": vault["vehicle.plate"]}, "balance is " + vault["bank.balance"], [], [],
                       allowed=set(gw.mandate.items))
     assert answer["fields"] == {} and gw.blocked == 1 and gw.leaks == 0
+
+
+def test_insurer_cannot_pose_as_the_expert(gw):
+    """The narrowed token alone is not enough: the request must be signed with the expert's own key."""
+    r = identity.sign_request(request(gw, "expert"), "insurer")
+    assert gw.handle(r)["fields"] == {}
+    refusal = steps(gw, "refuse")[0]
+    assert refusal["step"] == 1 and "expert" in refusal["reason"]

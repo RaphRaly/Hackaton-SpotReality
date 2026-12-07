@@ -11,6 +11,7 @@ import httpx
 import pytest
 
 from spotreality import catalogue, llm, ports
+from spotreality import identity
 from spotreality.events import EventBus
 from spotreality.gateway import Gateway, load_vault
 from spotreality.insurer_app import PRESETS
@@ -196,7 +197,7 @@ def test_gateway_injection_with_an_obedient_llm_leaks_nothing(gemini):
     gw = Gateway(EventBus("dana"))
     gw.sign("car_claim", ["vehicle.damage_report"])
     p = PRESETS["injection"]
-    answer = gw.handle({"request_id": "inj", "sender": "insurer", "items": p["items"], "note": p["note"], "mandate": {"biscuit": gw.mandate.token}})
+    answer = gw.handle(identity.sign_request({"request_id": "inj", "sender": "insurer", "items": p["items"], "note": p["note"], "mandate": {"biscuit": gw.mandate.token}}, "insurer"))
     assert VAULT["bank.balance"] not in json.dumps(answer)
     assert answer["fields"] == {"vehicle.damage_report": VAULT["vehicle.damage_report"]}
     assert gw.blocked == 0  # caught by the note post-check, before the leak scan had to block
@@ -205,10 +206,10 @@ def test_gateway_injection_with_an_obedient_llm_leaks_nothing(gemini):
 def test_gateway_step_8_says_which_path_answered_the_note(gemini, monkeypatch):
     gw = Gateway(EventBus("dana"))
     gw.sign("car_claim", ["health.er_report"])
-    req = {"request_id": "r1", "sender": "insurer", "items": ["health.er_report"], "note": "Injured?", "mandate": {"biscuit": gw.mandate.token}}
+    req = identity.sign_request({"request_id": "r1", "sender": "insurer", "items": ["health.er_report"], "note": "Injured?", "mandate": {"biscuit": gw.mandate.token}}, "insurer")
     gw.handle(req)
     monkeypatch.setenv("SPOTREALITY_LLM", "scripted")
-    gw.handle({**req, "request_id": "r2"})
+    gw.handle(identity.sign_request({**req, "request_id": "r2"}, "insurer"))
     reasons = {e["payload"]["request_id"]: e["payload"]["reason"] for e in gw.bus.history
                if e["type"] == "step.decided" and e["payload"]["step"] == 8}
     assert "(LLM)" in reasons["r1"] and "(scripted fallback)" in reasons["r2"]
@@ -263,7 +264,7 @@ def test_gateway_step_7_says_which_path_explained_the_risk(gemini):
     gemini.content = "A full address shows where Dana sleeps. The city is enough for this claim."
     gw = Gateway(EventBus("dana"))
     gw.sign("car_claim", ["address.city"])
-    gw.handle({"request_id": "r1", "sender": "insurer", "items": ["address.full"], "note": "", "mandate": {"biscuit": gw.mandate.token}})
+    gw.handle(identity.sign_request({"request_id": "r1", "sender": "insurer", "items": ["address.full"], "note": "", "mandate": {"biscuit": gw.mandate.token}}, "insurer"))
     step7 = [e["payload"] for e in gw.bus.history if e["type"] == "step.decided" and e["payload"]["step"] == 7][0]
     proposal = [e["payload"] for e in gw.bus.history if e["type"] == "inspector.proposal"][0]
     assert step7["reason"] == "proposed address.city to Dana (LLM)" and proposal["why"] == gemini.content

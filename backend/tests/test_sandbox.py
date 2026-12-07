@@ -6,6 +6,7 @@ Each trapped module must fail for the RIGHT reason, and the reason must be reada
 import pytest
 
 from spotreality import ports, sandbox
+from spotreality import identity
 from spotreality.events import EventBus
 from spotreality.gateway import Gateway, load_vault
 from spotreality.insurer_app import PRESETS
@@ -144,8 +145,8 @@ def test_trapped_preset_reaches_the_screen_with_its_reason(preset, why):
     gw = Gateway(EventBus("dana"))
     gw.sign("car_claim", ["vehicle.damage_report"])
     p = PRESETS[preset]
-    answer = gw.handle({"request_id": preset, "sender": "insurer", "items": p["items"], "note": p["note"],
-                        "mandate": {"biscuit": gw.mandate.token}, "module": p["module"]})
+    answer = gw.handle(identity.sign_request({"request_id": preset, "sender": "insurer", "items": p["items"], "note": p["note"],
+                        "mandate": {"biscuit": gw.mandate.token}, "module": p["module"]}, "insurer"))
     assert "estimate" not in answer["fields"]
     result = [e["payload"] for e in gw.bus.history if e["type"] == "sandbox.result"][0]
     assert result["verdict"] == "trapped" and "output" not in result and why in result["reason"]
