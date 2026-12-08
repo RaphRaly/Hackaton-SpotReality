@@ -5,44 +5,229 @@
         "address.city": "personal",
         "address.full": "personal",
         "bank.balance": "bank",
+        "bank.covers_deductible": "bank",
+        "bank.covers_deposit": "bank",
         "driver.age_over_24": "personal",
         "driver.birth_date": "personal",
+        "finance.existing_loans": "finance",
+        "finance.existing_loans_exists": "finance",
+        "finance.salary": "finance",
+        "finance.salary_range": "finance",
+        "health.allergies": "health",
+        "health.chronic_condition": "health",
         "health.er_report": "health",
+        "health.er_report_exists": "health",
+        "health.medications": "health",
+        "home.current_rent": "home",
+        "location.history": "location",
+        "messages.private_emails": "messages",
+        "payment.card": "payment",
+        "personal.age_over_18": "personal",
+        "personal.age_over_24": "personal",
+        "personal.birth_date": "personal",
+        "personal.email": "personal",
+        "personal.first_name": "personal",
+        "personal.full_name": "personal",
+        "personal.national_id": "personal",
+        "personal.phone": "personal",
+        "personal.phone_masked": "personal",
+        "vehicle.crash_city": "vehicle",
         "vehicle.crash_location": "vehicle",
         "vehicle.damage_report": "vehicle",
+        "vehicle.damage_report_exists": "vehicle",
         "vehicle.drivable": "vehicle",
         "vehicle.location_history": "vehicle",
         "vehicle.odometer": "vehicle",
         "vehicle.plate": "vehicle",
         "vehicle.service_history": "vehicle",
-        "vehicle.vin": "vehicle"
+        "vehicle.vin": "vehicle",
+        "work.cv_exists": "work",
+        "work.cv_summary": "work",
+        "work.employer": "work",
+        "work.job_title": "work"
       },
       "never": [
         "bank.balance",
+        "location.history",
+        "messages.private_emails",
+        "payment.card",
         "vehicle.location_history"
       ],
       "reserved_for_expert": [
         "vehicle.odometer",
         "vehicle.service_history"
       ],
-      "purpose_templates": {
-        "car_claim": [
-          "address.city",
-          "driver.age_over_24",
-          "health.er_report",
-          "vehicle.crash_location",
-          "vehicle.damage_report",
-          "vehicle.drivable",
-          "vehicle.plate",
-          "vehicle.vin"
-        ]
-      },
-      "purpose_labels": {
-        "car_claim": "car insurance claim"
+      "purposes": {
+        "apartment_rental": {
+          "label_en": "apartment rental",
+          "expected": [
+            "finance.salary_range",
+            "home.current_rent",
+            "personal.age_over_18",
+            "personal.email",
+            "personal.full_name",
+            "personal.phone",
+            "work.employer",
+            "work.job_title"
+          ],
+          "reserved_for_expert": [],
+          "never_in_scope": [
+            "health.allergies",
+            "health.chronic_condition",
+            "health.er_report",
+            "health.medications",
+            "messages.private_emails"
+          ]
+        },
+        "car_claim": {
+          "label_en": "car insurance claim",
+          "expected": [
+            "address.city",
+            "driver.age_over_24",
+            "health.er_report",
+            "vehicle.crash_location",
+            "vehicle.damage_report",
+            "vehicle.drivable",
+            "vehicle.plate",
+            "vehicle.vin"
+          ],
+          "reserved_for_expert": [
+            "vehicle.odometer",
+            "vehicle.service_history"
+          ],
+          "never_in_scope": [
+            "messages.private_emails"
+          ]
+        },
+        "food_delivery": {
+          "label_en": "food delivery order",
+          "expected": [
+            "address.full",
+            "health.allergies",
+            "personal.first_name",
+            "personal.phone"
+          ],
+          "reserved_for_expert": [],
+          "never_in_scope": [
+            "bank.covers_deductible",
+            "bank.covers_deposit",
+            "finance.existing_loans",
+            "finance.salary",
+            "finance.salary_range",
+            "health.chronic_condition",
+            "health.er_report",
+            "health.medications",
+            "messages.private_emails",
+            "personal.national_id"
+          ]
+        },
+        "job_application": {
+          "label_en": "job application",
+          "expected": [
+            "address.city",
+            "personal.age_over_18",
+            "personal.email",
+            "personal.full_name",
+            "personal.phone",
+            "work.cv_summary",
+            "work.employer",
+            "work.job_title"
+          ],
+          "reserved_for_expert": [],
+          "never_in_scope": [
+            "finance.existing_loans",
+            "finance.salary",
+            "health.allergies",
+            "health.chronic_condition",
+            "health.er_report",
+            "health.medications",
+            "messages.private_emails",
+            "personal.national_id"
+          ]
+        },
+        "medical_appointment": {
+          "label_en": "medical appointment",
+          "expected": [
+            "health.allergies",
+            "health.chronic_condition",
+            "health.er_report",
+            "health.medications",
+            "personal.birth_date",
+            "personal.full_name",
+            "personal.national_id",
+            "personal.phone"
+          ],
+          "reserved_for_expert": [],
+          "never_in_scope": [
+            "finance.existing_loans",
+            "finance.salary",
+            "messages.private_emails",
+            "work.employer"
+          ]
+        },
+        "mortgage": {
+          "label_en": "mortgage application",
+          "expected": [
+            "address.city",
+            "bank.covers_deposit",
+            "finance.existing_loans",
+            "finance.salary",
+            "finance.salary_range",
+            "personal.age_over_18",
+            "personal.full_name",
+            "personal.national_id",
+            "work.employer",
+            "work.job_title"
+          ],
+          "reserved_for_expert": [],
+          "never_in_scope": [
+            "health.allergies",
+            "health.chronic_condition",
+            "health.er_report",
+            "health.medications",
+            "messages.private_emails"
+          ]
+        }
       },
       "derivations": {
-        "address.full": "address.city",
-        "driver.birth_date": "driver.age_over_24"
+        "address.full": [
+          "address.city"
+        ],
+        "bank.balance": [
+          "bank.covers_deductible",
+          "bank.covers_deposit"
+        ],
+        "driver.birth_date": [
+          "driver.age_over_24"
+        ],
+        "finance.existing_loans": [
+          "finance.existing_loans_exists"
+        ],
+        "finance.salary": [
+          "finance.salary_range"
+        ],
+        "health.er_report": [
+          "health.er_report_exists"
+        ],
+        "personal.birth_date": [
+          "personal.age_over_18",
+          "personal.age_over_24"
+        ],
+        "personal.full_name": [
+          "personal.first_name"
+        ],
+        "personal.phone": [
+          "personal.phone_masked"
+        ],
+        "vehicle.crash_location": [
+          "vehicle.crash_city"
+        ],
+        "vehicle.damage_report": [
+          "vehicle.damage_report_exists"
+        ],
+        "work.cv_summary": [
+          "work.cv_exists"
+        ]
       }
     }
   }

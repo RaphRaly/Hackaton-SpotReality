@@ -9,7 +9,9 @@ from fastapi.responses import JSONResponse
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-from . import identity, llm, mandate
+from typing import Literal
+
+from . import catalogue, identity, llm, mandate, opening
 from .assistant_trial import router as trial_router
 from .events import EventBus
 from .gateway import Gateway, MandateError
@@ -36,7 +38,7 @@ app = FastAPI(title="SpotReality · Dana's side", lifespan=lifespan)
 
 app.include_router(trial_router)
 
-OPEN_PATHS = {"/api/health"}  # everything else under /api/ is Dana's control panel
+OPEN_PATHS = {"/api/health", "/api/purposes"}  # /api/purposes: a read-only list of frozen templates, no data  # everything else under /api/ is Dana's control panel
 
 
 @app.middleware("http")
@@ -49,8 +51,15 @@ async def only_dana_reaches_her_controls(request: Request, call_next):
 
 
 class DraftIn(BaseModel):
-    purpose: str = "car_claim"
+    purpose: str | None = None  # absent and no intent: car_claim, as before
     requested: list[str] = []
+    intent: str | None = None  # free text: for a purpose no template covers, the live Guard proposes the items
+
+
+class OpenIn(BaseModel):
+    purpose: str
+    intent: str = ""
+    lang: Literal["he", "en"] = "en"
 
 
 class SignIn(BaseModel):
@@ -68,6 +77,27 @@ class DecisionIn(BaseModel):
 @app.get("/.well-known/agent-card.json")  # the A2A v1.0 path
 def agent_card() -> dict:
     return identity.agent_card("dana", DANA_URL)
+
+
+@app.get("/api/purposes")
+def purposes() -> list[dict]:
+    """The frozen purpose templates (purposes.json), for the screens' purpose picker."""
+    return [{"id": p.id, "label_en": p.label_en, "label_he": p.label_he, "expected": sorted(p.expected),
+             "never_in_scope": sorted(p.never_in_scope)}
+            for p in (catalogue.PURPOSES[i] for i in catalogue.FROZEN_PURPOSES)]
+
+
+@app.post("/api/agent/open")
+def agent_open(body: OpenIn) -> dict:
+    """Dana's agent writes the opening message to the other agent. The LLM sees the purpose label, the intent
+    and the labels of the items Dana signed, never a value; scripted text on any doubt."""
+    if body.purpose not in catalogue.PURPOSES:
+        raise HTTPException(400, f"unknown purpose: {body.purpose}")
+    m = gateway.mandate
+    signed = sorted(m.items | m.reserved_for_expert) if m is not None and m.purpose == body.purpose and not m.revoked else []
+    message, source = opening.write(body.purpose, body.intent, body.lang, signed, gateway.vault)
+    bus.publish("dana.opening", {"purpose": body.purpose, "message": message, "source": source})
+    return {"message": message, "source": source}
 
 
 @app.get("/api/health")
@@ -100,7 +130,8 @@ def state() -> dict:
 @app.post("/api/mandate/draft")
 def draft(body: DraftIn) -> dict:
     try:
-        return gateway.draft(body.purpose, body.requested)
+        purpose = body.purpose if body.purpose is not None or body.intent else "car_claim"
+        return gateway.draft(purpose, body.requested, body.intent)
     except MandateError as e:
         raise HTTPException(400, str(e))
 
