@@ -103,17 +103,25 @@ def _unb64(text: str) -> bytes:
 
 
 def _write_once(path: Path, data: bytes, mode: int) -> None:
-    """Create `path` atomically with `mode`; if another process created it first, keep theirs."""
+    """Create `path` atomically with `mode`; if another process created it first, keep theirs.
+
+    Portable: os.fchmod does not exist on Windows, and an open file cannot be unlinked there.
+    """
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-")
     try:
-        os.fchmod(fd, mode)
-        os.write(fd, data)
-        os.close(fd)
+        try:
+            os.write(fd, data)
+        finally:
+            os.close(fd)
+        os.chmod(tmp, mode)
         os.link(tmp, path)
     except FileExistsError:
         pass
     finally:
-        os.unlink(tmp)
+        try:
+            os.unlink(tmp)
+        except FileNotFoundError:
+            pass
 
 
 def _private_key(name: str) -> Ed25519PrivateKey:
