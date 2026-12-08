@@ -2,7 +2,7 @@
   "mcpServers": {
     "ace": {
       "command": "uv",
-      "args": ["run", "--directory", "backend", "ace-agent-mcp"],
+      "args": ["run", "--directory", "../backend", "ace-agent-mcp"],
       "env": {"DANA_URL": "http://127.0.0.1:8001", "PYTHONUTF8": "1"}
     }
   }
