@@ -1,4 +1,5 @@
 import AiBubble from "./components/AiBubble";
+import Assistant from "./pages/Assistant";
 import Home from "./pages/Home";
 import Inbox from "./pages/Inbox";
 import Case from "./pages/Case";
@@ -7,7 +8,7 @@ import Profile from "./pages/Profile";
 import Scenario from "./pages/Scenario";
 import Settings from "./pages/Settings";
 import { StoreProvider, useRoute, useStore } from "./store";
-import { AceLogo, Icon } from "./ui";
+import { AceHeaderLogo, AceLogo, Icon } from "./ui";
 
 const NAV = [
   { page: "home", href: "#home", label: "Home", icon: "home" },
@@ -29,13 +30,15 @@ function Shell() {
   const st = useStore();
   const active = route.page === "scenario" || route.page === "case" ? "home" : route.page;
 
+  if (route.page === "home" || route.page === "live") return <Assistant />;
+
   return (
     <div className="min-h-dvh pb-24 md:pb-10">
       <header className="sticky top-0 z-30 border-b-2 border-b-ink bg-white">
         <div className="ace-rule" />
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
           <a href="#home" aria-label="ACE, home" className="flex items-center">
-            <AceLogo height={34} />
+            <AceHeaderLogo />
           </a>
           <nav aria-label="Main" className="ml-4 hidden gap-1 md:flex">
             {NAV.map((n) => (
@@ -58,8 +61,8 @@ function Shell() {
       )}
 
       <main className="px-4 pt-6 sm:px-6 md:pt-10">
-        {route.page === "home" && <Home />}
-        {route.page === "live" && <Live />}
+        {route.page === "examples" && <Home />}
+        {route.page === "lab" && <Live />}
         {route.page === "inbox" && <Inbox id={route.id} />}
         {route.page === "scenario" && <Scenario id={route.id ?? "accident"} />}
         {route.page === "case" && <Case n={Number(route.id) || 1} />}

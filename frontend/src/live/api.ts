@@ -11,11 +11,11 @@ export function useEvents(side: Side = "dana") {
   const [online, setOnline] = useState(false);
   useEffect(() => {
     const src = new EventSource(`/${side}/api/events`);
-    src.onopen = () => setOnline(true);
+    src.onopen = () => { setEvents([]); setOnline(true); };
     src.onerror = () => setOnline(false);
     src.onmessage = (m) => {
       const e = JSON.parse(m.data) as SrEvent;
-      setEvents((xs) => (e.type === "control.reset" ? [] : xs.some((x) => x.id === e.id) ? xs : [...xs, e].sort((a, b) => a.seq - b.seq)));
+      setEvents((xs) => (e.type === "control.reset" ? [e] : xs.some((x) => x.id === e.id) ? xs : [...xs, e].sort((a, b) => a.seq - b.seq)));
     };
     return () => src.close();
   }, [side]);
@@ -30,3 +30,36 @@ export async function post(side: Side, path: string, body: unknown = {}) {
 }
 
 export const last = (events: SrEvent[], type: string) => [...events].reverse().find((e) => e.type === type);
+
+interface SessionState {
+  leaks: number;
+  blocked: number;
+  mandate: null | {
+    items: string[];
+    reserved_for_expert: string[];
+    expires_at: number;
+    revoked: boolean;
+  };
+}
+
+// Read the server snapshot on entry and after decisions. The event log has a bounded history.
+export function useSessionState(revision = "") {
+  const [state, setState] = useState<SessionState | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    async function refresh() {
+      try {
+        const response = await fetch("/dana/api/state", { signal: controller.signal, cache: "no-store" });
+        if (!response.ok) throw new Error();
+        const next = await response.json();
+        if (!controller.signal.aborted) setState(next);
+      } catch {
+        if (!controller.signal.aborted) setState(null);
+      }
+    }
+    void refresh();
+    const timer = window.setInterval(refresh, 10000);
+    return () => { controller.abort(); window.clearInterval(timer); };
+  }, [revision]);
+  return state;
+}

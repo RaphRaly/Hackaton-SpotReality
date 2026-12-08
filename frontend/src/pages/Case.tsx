@@ -22,7 +22,7 @@ export default function Case({ n }: { n: number }) {
   return (
     <article className="mx-auto flex max-w-6xl flex-col gap-8">
       <div className="ace-guilloche flex flex-col gap-3 rounded-[3px] p-5 shadow-[inset_0_0_0_1px_var(--color-line)] sm:p-7">
-        <button onClick={() => go("home")} className="flex min-h-11 w-fit items-center gap-1 rounded-lg pr-3 font-semibold text-mute hover:text-ink">
+        <button onClick={() => go("examples")} className="flex min-h-11 w-fit items-center gap-1 rounded-lg pr-3 font-semibold text-mute hover:text-ink">
           <Icon name="back" size={20} /> All ten cases
         </button>
         <div className="flex flex-wrap items-center gap-3">
@@ -88,7 +88,7 @@ export default function Case({ n }: { n: number }) {
         {c.live && (
           <div className="flex flex-wrap items-center gap-3 rounded-[3px] border-2 border-ink bg-white p-4">
             <span className="flex-1 basis-72">In the live demo, press <b>{c.live}</b> on the insurer’s controls.</span>
-            <Button onClick={() => go("live")}><Icon name="play" size={16} /> Try it live</Button>
+            <Button onClick={() => go("lab")}><Icon name="play" size={16} /> Try it live</Button>
           </div>
         )}
       </section>

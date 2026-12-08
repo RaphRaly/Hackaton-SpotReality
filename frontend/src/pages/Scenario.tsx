@@ -45,7 +45,7 @@ export default function Scenario({ id }: { id: string }) {
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
       <div className="flex flex-col gap-3">
-        <button onClick={() => go("home")} className="flex min-h-11 w-fit items-center gap-1 rounded-lg pr-3 font-semibold text-mute hover:text-ink">
+        <button onClick={() => go("examples")} className="flex min-h-11 w-fit items-center gap-1 rounded-lg pr-3 font-semibold text-mute hover:text-ink">
           <Icon name="back" size={20} /> All scenarios
         </button>
         <h1 className="m-0 text-[clamp(28px,4vw,40px)] font-extrabold leading-tight wide">{sc.title}</h1>
