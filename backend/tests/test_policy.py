@@ -29,25 +29,30 @@ def test_opa_is_installed():
 
 def test_policy_data_file_is_generated_from_catalogue():
     on_disk = json.loads(policy.DATA_PATH.read_text())
-    assert on_disk == policy.policy_data(), "policy/catalogue.json is stale: run `make policy-data`"
+    assert on_disk == policy.policy_data(frozen_only=True), "policy/catalogue.json is stale: run `make policy-data`"
 
 
 # --- Parity: OPA's verdict equals the expected verdict ----------------------------------------------
 
 def expected_verdict(m: MandateView, item: str) -> str:
     """The step-5 rule as written in docs/06-catalogue.md, kept here as the oracle OPA must match."""
-    if m.revoked or item in catalogue.NEVER:
+    if m.revoked:
+        return "refuse"
+    if item in catalogue.NEVER:  # never shared as such; only a derived form Dana signed may be offered
+        return "derive" if catalogue.derived_for(item, m.items) else "refuse"
+    if item in catalogue.never_in_scope(m.purpose):
         return "refuse"
     if item in catalogue.RESERVED_FOR_EXPERT:
         return "pass" if m.recipient_role == "expert" and item in m.reserved_for_expert else "refuse"
     if item in m.items:
         return "pass"
-    d = catalogue.DERIVATIONS.get(item)
-    if d and d.derived_item in m.items:
+    if catalogue.derived_for(item, m.items):
         return "derive"
     if item in catalogue.expected(m.purpose):
         return "ask"
-    return "refuse"
+    if m.purpose not in catalogue.PURPOSES:
+        return "refuse"
+    return "ask"  # team decision 4: unexpected for a known purpose, Dana is asked
 
 
 def view(items, recipient="insurer", revoked=False, purpose="car_claim") -> MandateView:
@@ -92,7 +97,8 @@ def test_reasons_and_alerts_shown_on_screen():
 
 def test_never_items_refused_even_if_the_mandate_lists_them():
     m = MandateView("car_claim", "expert", frozenset(catalogue.NEVER), frozenset(catalogue.NEVER), False)
-    assert {d.verdict for d in OpaPolicy().decide(m, sorted(catalogue.NEVER)).values()} == {"refuse"}
+    assert {d.verdict for d in OpaPolicy().decide(m, sorted(catalogue.NEVER)).values()} <= {"refuse", "derive"}
+    assert not any(d.verdict == "pass" for d in OpaPolicy().decide(m, sorted(catalogue.NEVER)).values())
 
 
 def test_reserved_item_listed_as_plain_item_still_refused_to_insurer():

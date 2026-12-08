@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import unquote
 
-from . import catalogue, llm, mandate, ports
+from . import catalogue, guard, llm, mandate, ports
 from .events import EventBus
 from .policy import ItemDecision, MandateView, OpaPolicy
 
@@ -93,12 +93,25 @@ class Gateway:
 
     # --- Mandate (Dana's phone) --------------------------------------------------------
 
-    def draft(self, purpose: str, requested: list[str]) -> dict:
-        """The Guard's draft: expected items pre-ticked, unexpected ones flagged."""
+    def draft(self, purpose: str | None, requested: list[str], intent: str | None = None) -> dict:
+        """The Guard's draft: expected items pre-ticked, unexpected ones flagged.
+
+        A known purpose uses the frozen template (source "template"). An unknown purpose is refused, unless Dana
+        gave a free-text intent: then the live Guard proposes the expected items (source "llm", or "rules" with an
+        empty list when the LLM is down) and the proposal becomes a run-time purpose."""
         if not all(isinstance(i, str) and catalogue.is_item(i) for i in requested):
             raise MandateError("requested items must be catalogue ids")
-        expected = ports.expected(purpose)
-        if not expected:
+        source = "template"
+        if purpose in catalogue.PURPOSES:
+            expected = ports.expected(purpose)
+        elif intent and intent.strip():
+            proposed, source = guard.propose(intent)
+            try:
+                purpose = guard.register_custom(intent, proposed)
+            except ValueError as e:
+                raise MandateError(str(e))
+            expected = ports.expected(purpose)
+        else:
             raise MandateError(f"unknown purpose: {purpose}")
         payload = {
             "purpose": purpose,
@@ -106,6 +119,7 @@ class Gateway:
             "requested": sorted(set(requested)),
             "unexpected": sorted(set(requested) - expected - _derivable_into(expected)),
             "reserved_for_expert": sorted(catalogue.RESERVED_FOR_EXPERT),
+            "source": source,
         }
         self.bus.publish("mandate.drafted", payload)
         return payload
@@ -119,8 +133,11 @@ class Gateway:
                 raise MandateError(f"not in the catalogue: {item}")
             if item in catalogue.NEVER:
                 raise MandateError(f"never shareable: {item}")
-        if purpose not in catalogue.PURPOSE_TEMPLATES:
+        if purpose not in catalogue.PURPOSES:
             raise MandateError(f"unknown purpose: {purpose}")
+        for item in items:
+            if item in catalogue.never_in_scope(purpose):
+                raise MandateError(f"never shared for this purpose: {item}")
         if self.mandate is not None:  # a new mandate replaces the old one: its token must stop working
             mandate.authority().revoke(self.mandate.token)
         self.mandate = Mandate(
@@ -248,8 +265,9 @@ class Gateway:
             if d.verdict == "ask":  # a new topic: hold the item, Dana may extend her mandate (mirrors the Inspector)
                 self.topics[(rid, item)] = _Topic(item, m.mandate_id)
                 m.asked.add(item)
-                self.bus.publish("topic.proposal", {"request_id": rid, "item": item,
-                                                    "why": "It is expected for this claim but was not in what Dana signed."})
+                why = ("This was not predicted for this purpose and looks unusual: share it?" if d.unexpected else
+                       "It is expected for this purpose but was not in what Dana signed.")
+                self.bus.publish("topic.proposal", {"request_id": rid, "item": item, "why": why})
 
         # Step 6: build the answer from the vault, field by field, without any LLM.
         fields = {item: self._value(item) for item in passed}
@@ -262,12 +280,15 @@ class Gateway:
 
         # Step 7: Inspector. Proposes a derived item computed by code; Dana decides.
         for item in derive:
-            d = catalogue.DERIVATIONS[item]
-            self.pending[(rid, item)] = _Pending(item, d.derived_item, m.mandate_id)
+            derived_item = catalogue.derived_for(item, m.items)
+            if derived_item is None:  # cannot happen (OPA derives only when a derived form is signed): fail closed
+                refused.append(item)
+                continue
+            self.pending[(rid, item)] = _Pending(item, derived_item, m.mandate_id)
             m.asked.add(item)
             withheld.append(item)
-            self.bus.publish("inspector.proposal", {"request_id": rid, "item": item, "derived_item": d.derived_item, "why": ports.explain_risk(item)})
-            self._step(rid, 7, "inspector", "withhold", f"proposed {d.derived_item} to Dana ({_path('inspector')})", item)
+            self.bus.publish("inspector.proposal", {"request_id": rid, "item": item, "derived_item": derived_item, "why": ports.explain_risk(item)})
+            self._step(rid, 7, "inspector", "withhold", f"proposed {derived_item} to Dana ({_path('inspector')})", item)
         if not derive:
             self._step(rid, 7, "inspector", "pass", "nothing superfluous")
 
@@ -294,7 +315,7 @@ class Gateway:
             return self._send(rid, {}, "", [item], [], allowed=set())
         if not accept:
             return self._send(rid, {}, "", [item], [], allowed=set(self.mandate.items) if self.mandate else set())
-        value = catalogue.DERIVATIONS[item].compute(self.vault[item])
+        value = catalogue.DERIVED[pending.derived_item].compute(self.vault[item])
         return self._send(rid, {pending.derived_item: value}, "", [], [], allowed=set(self.mandate.items))
 
     def extend(self, rid: str, item: str, accept: bool) -> dict:
@@ -305,7 +326,9 @@ class Gateway:
         topic = self.topics.get((rid, item))
         if topic is None:
             raise MandateError("no such proposal")
-        if item in catalogue.NEVER or item in catalogue.RESERVED_FOR_EXPERT or item not in self.vault:
+        topic_purpose = self.mandate.purpose if self.mandate else ""
+        if (item in catalogue.NEVER or item in catalogue.RESERVED_FOR_EXPERT or item in catalogue.never_in_scope(topic_purpose)
+                or not (item in self.vault or item in catalogue.DERIVED)):
             raise MandateError(f"cannot be added to a mandate: {item}")
         self.topics.pop((rid, item))
         self.bus.publish("topic.resolved", {"request_id": rid, "item": item, "accepted": accept})
@@ -371,8 +394,8 @@ class Gateway:
         """A vault value, or a derived item Dana signed for, computed by code from its source."""
         if item in self.vault:
             return self.vault[item]
-        source = next(src for src, d in catalogue.DERIVATIONS.items() if d.derived_item == item)
-        return catalogue.DERIVATIONS[source].compute(self.vault[source])
+        derivation = catalogue.DERIVED[item]
+        return derivation.compute(self.vault[derivation.source])
 
     def _sandbox(self, rid: str, module: str, inputs: dict, allowed: set) -> float | None:
         """Two-run check: the module runs on the allowed items only, then again with canary decoys for
@@ -412,7 +435,7 @@ def _path(role: str) -> str:
 
 
 def _derivable_into(expected: frozenset[str]) -> set[str]:
-    return {item for item, d in catalogue.DERIVATIONS.items() if d.derived_item in expected}
+    return {d.source for d in catalogue.DERIVED.values() if d.derived_item in expected}
 
 
 def _schema_problem(request: dict) -> str | None:
@@ -553,8 +576,9 @@ def _leak_scan(answer: dict, vault: dict, allowed: set, known: str = "") -> list
     out = _views(_texts(scanned))
     seen = _views([known]) if known else {"norm": "", "digits": ""}
     leaked = []
+    allowed_values = [vault[i] for i in allowed if i in vault]
     for item, value in vault.items():
-        if item in allowed:
+        if item in allowed or value in allowed_values:  # an alias of an allowed item (same value) leaks nothing new
             continue
         if any(needle in out[kind] and needle not in seen[kind] for kind, needle in _needles(value)):
             leaked.append(item)

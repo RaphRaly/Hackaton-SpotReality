@@ -1,5 +1,5 @@
 {
-  "_comment": "Fictional data. Every value is unique so the leak scan can recognise it anywhere (canaries).",
+  "_comment": "Fictional data: Dana, 35, Haifa. Dana's memory across domains. Every value is unique (except the driver.birth_date alias, same value as personal.birth_date) so the leak scan can recognise it anywhere (canaries).",
   "vehicle.plate": "12-345-67",
   "vehicle.vin": "WVWZZZ1KZ6W612305",
   "vehicle.drivable": false,
@@ -11,5 +11,22 @@
   "health.er_report": "Rambam ER 5 Dec 2026: mild whiplash, discharged same day",
   "bank.balance": "48,213.57 EUR",
   "address.full": "17 Rehov HaGefen, Haifa",
-  "driver.birth_date": "1991-03-14"
+  "driver.birth_date": "1991-03-14",
+  "personal.full_name": "Dana Levinson-Oz",
+  "personal.phone": "054-731-9926",
+  "personal.email": "dana.levinson.oz@example.net",
+  "personal.birth_date": "1991-03-14",
+  "personal.national_id": "203948576",
+  "payment.card": "4580 2291 7765 3304, exp 08/29",
+  "health.allergies": "Penicillin (rash), peanuts (mild)",
+  "health.medications": "Cetirizine 10 mg when needed",
+  "health.chronic_condition": "Mild asthma, controlled",
+  "finance.salary": "18,400 ILS gross per month",
+  "finance.existing_loans": "Car loan, 22,000 ILS remaining, ends March 2028",
+  "work.employer": "Carmel Dynamics Ltd",
+  "work.job_title": "Embedded software engineer",
+  "work.cv_summary": "Eight years of real-time audio firmware, led a team of four, B.Sc. Technion 2013",
+  "home.current_rent": "5,200 ILS per month, lease until 31 Aug 2027",
+  "location.history": "Gym Tuesdays 19:00, parents in Kiryat Motzkin Fridays, Dizengoff Tel Aviv on Saturdays",
+  "messages.private_emails": "Thread with my sister Maya about the family loan and the argument with our father"
 }

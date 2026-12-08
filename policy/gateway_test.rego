@@ -48,9 +48,33 @@ test_expected_but_not_in_mandate_asks_dana if {
 	decide("vehicle.vin", "insurer") == {"verdict": "ask", "reason": "expected for this purpose: waiting for Dana", "alert": false}
 }
 
-test_birth_date_refused_when_its_derived_form_is_not_in_mandate if {
-	# driver.birth_date is not expected and driver.age_over_24 is not in the mandate: refused with an alert
-	decide("driver.birth_date", "insurer") == {"verdict": "refuse", "reason": "not expected for a car insurance claim", "alert": true}
+test_unexpected_item_asks_dana_instead_of_refusing if {
+	# driver.birth_date is not expected and driver.age_over_24 is not in the mandate: Dana is asked (team decision 4)
+	d := decide("driver.birth_date", "insurer")
+	d.verdict == "ask"
+	d.unexpected
+	not d.alert
+}
+
+test_purpose_never_in_scope_refused_with_alert if {
+	gateway.decisions["health.er_report"] == {"verdict": "refuse", "reason": "never shared for a mortgage application", "alert": true} with input as {
+		"mandate": object.union(mandate, {"purpose": "mortgage"}),
+		"recipient_role": "insurer", "items": ["health.er_report"],
+	}
+}
+
+test_mortgage_balance_threshold_derives if {
+	gateway.decisions["bank.balance"].verdict == "derive" with input as {
+		"mandate": object.union(mandate, {"purpose": "mortgage", "items": ["bank.covers_deposit"]}),
+		"recipient_role": "insurer", "items": ["bank.balance"],
+	}
+}
+
+test_salary_derives_to_its_range if {
+	gateway.decisions["finance.salary"] == {"verdict": "derive", "reason": "only finance.salary_range is in the mandate", "alert": false} with input as {
+		"mandate": object.union(mandate, {"purpose": "mortgage", "items": ["finance.salary_range"]}),
+		"recipient_role": "insurer", "items": ["finance.salary"],
+	}
 }
 
 test_unexpected_item_refused_with_guard_alert if {

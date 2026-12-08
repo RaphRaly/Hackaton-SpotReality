@@ -44,6 +44,7 @@ class ItemDecision:
     verdict: str  # "pass" | "refuse" | "ask" | "derive"
     reason: str   # plain English, shown on the screens
     alert: bool   # the gateway publishes guard.alert
+    unexpected: bool = False  # verdict "ask" only: not predicted for this purpose, Dana is asked (team decision 4)
 
 
 REFUSED = ItemDecision("refuse", UNAVAILABLE, False)
@@ -53,20 +54,26 @@ class PolicyError(RuntimeError):
     pass
 
 
-def policy_data() -> dict:
-    """OPA's data document, generated from catalogue.py: the single source of truth."""
+def policy_data(frozen_only: bool = False) -> dict:
+    """OPA's data document, generated from catalogue.py: the single source of truth.
+
+    At run time it also holds the live Guard's run-time purposes; the file on disk (frozen_only) never does."""
     return {"spotreality": {"catalogue": {
         "items": dict(sorted(catalogue.ITEMS.items())),
         "never": sorted(catalogue.NEVER),
         "reserved_for_expert": sorted(catalogue.RESERVED_FOR_EXPERT),
-        "purpose_templates": {p: sorted(items) for p, items in sorted(catalogue.PURPOSE_TEMPLATES.items())},
-        "purpose_labels": dict(sorted(catalogue.PURPOSE_LABELS.items())),
-        "derivations": {item: d.derived_item for item, d in sorted(catalogue.DERIVATIONS.items())},
+        "purposes": {p.id: {"label_en": p.label_en, "expected": sorted(p.expected),
+                            "reserved_for_expert": sorted(p.reserved_for_expert),
+                            "never_in_scope": sorted(p.never_in_scope)}
+                     for p in sorted(catalogue.PURPOSES.values(), key=lambda p: p.id)
+                     if not frozen_only or p.id in catalogue.FROZEN_PURPOSES},
+        "derivations": {src: sorted(d.derived_item for d in ds)
+                        for src, ds in sorted(catalogue.DERIVATIONS_BY_SOURCE.items())},
     }}}
 
 
-def _data_json() -> str:
-    return json.dumps(policy_data(), indent=2, ensure_ascii=False) + "\n"
+def _data_json(frozen_only: bool = False) -> str:
+    return json.dumps(policy_data(frozen_only), indent=2, ensure_ascii=False) + "\n"
 
 
 def _env_float(name: str, default: float) -> float:
@@ -122,14 +129,14 @@ def _parse(output: object, items: list[str]) -> dict[str, ItemDecision]:
         if not (isinstance(d, dict) and d.get("verdict") in VERDICTS and isinstance(d.get("reason"), str)
                 and d["reason"] and isinstance(d.get("alert"), bool)):
             raise PolicyError(f"malformed decision for {item}")
-        if item in catalogue.NEVER and d["verdict"] != "refuse":
+        if item in catalogue.NEVER and d["verdict"] not in ("refuse", "derive"):  # a never item may only be offered as a derived form
             raise PolicyError(f"OPA let a never-shareable item through: {item}")
         if d["verdict"] == "derive" and item not in catalogue.DERIVATIONS:
             raise PolicyError(f"OPA asked to derive an item with no derivation: {item}")
-        decisions[item] = ItemDecision(d["verdict"], d["reason"], d["alert"])
+        decisions[item] = ItemDecision(d["verdict"], d["reason"], d["alert"], d.get("unexpected") is True)
     return decisions
 
 
 if __name__ == "__main__":
-    DATA_PATH.write_text(_data_json())
+    DATA_PATH.write_text(_data_json(frozen_only=True))
     print(f"wrote {DATA_PATH}")

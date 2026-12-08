@@ -31,7 +31,8 @@
         "sandbox.result",
         "answer.sent",
         "answer.received",
-        "leaks.counter"
+        "leaks.counter",
+        "dana.opening"
       ]
     },
     "payload": { "type": "object" }
@@ -55,7 +56,8 @@
     { "if": { "properties": { "type": { "const": "sandbox.result" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/sandbox_result" } } } },
     { "if": { "properties": { "type": { "const": "answer.sent" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/answer" } } } },
     { "if": { "properties": { "type": { "const": "answer.received" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/answer" } } } },
-    { "if": { "properties": { "type": { "const": "leaks.counter" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/leaks_counter" } } } }
+    { "if": { "properties": { "type": { "const": "leaks.counter" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/leaks_counter" } } } },
+    { "if": { "properties": { "type": { "const": "dana.opening" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/dana_opening" } } } }
   ],
   "$defs": {
     "item": { "type": "string", "pattern": "^[a-z]+\\.[a-z0-9_]+$", "description": "A catalogue item id, e.g. vehicle.damage_report" },
@@ -70,7 +72,8 @@
         "expected": { "$ref": "#/$defs/items", "description": "The Guard's expected list for this purpose" },
         "requested": { "$ref": "#/$defs/items", "description": "What the insurer asked for up front" },
         "unexpected": { "$ref": "#/$defs/items", "description": "Requested but not expected: flagged to Dana" },
-        "reserved_for_expert": { "$ref": "#/$defs/items" }
+        "reserved_for_expert": { "$ref": "#/$defs/items" },
+        "source": { "enum": ["template", "llm", "rules"], "description": "Where the expected list comes from: frozen template, live LLM Guard, or rules (LLM down: empty list)" }
       }
     },
     "mandate_signed": {
@@ -232,6 +235,16 @@
       "properties": {
         "count": { "type": "integer", "minimum": 0, "description": "Leaks that went out: must stay 0" },
         "blocked": { "type": "integer", "minimum": 0, "description": "Outgoing answers stopped by the leak scan" }
+      }
+    },
+    "dana_opening": {
+      "type": "object",
+      "required": ["purpose", "message", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "purpose": { "type": "string" },
+        "message": { "type": "string", "description": "Dana's agent's opening message to the other agent" },
+        "source": { "enum": ["llm", "fallback"] }
       }
     }
   }

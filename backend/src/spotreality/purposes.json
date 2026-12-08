@@ -1,0 +1,53 @@
+{
+  "_comment": "Purpose templates: generated once by an LLM, reviewed by a human, then frozen (team decision 6). The Guard reads this file; nothing here is decided at run time. expected = items the Guard expects for the purpose (derived items count: they are the accepted minimised forms). reserved_for_expert = readable by the assessor role only. never_in_scope = refused without asking Dana, for this purpose only (the global NEVER list lives in catalogue.py).",
+  "purposes": [
+    {
+      "id": "car_claim",
+      "label_en": "car insurance claim",
+      "label_he": "תביעת ביטוח רכב",
+      "expected": ["vehicle.plate", "vehicle.vin", "vehicle.drivable", "vehicle.damage_report", "vehicle.crash_location", "health.er_report", "address.city", "driver.age_over_24"],
+      "reserved_for_expert": ["vehicle.odometer", "vehicle.service_history"],
+      "never_in_scope": ["messages.private_emails"]
+    },
+    {
+      "id": "mortgage",
+      "label_en": "mortgage application",
+      "label_he": "בקשה למשכנתא",
+      "expected": ["personal.full_name", "personal.national_id", "work.employer", "work.job_title", "finance.salary", "finance.salary_range", "finance.existing_loans", "bank.covers_deposit", "address.city", "personal.age_over_18"],
+      "reserved_for_expert": [],
+      "never_in_scope": ["health.er_report", "health.allergies", "health.medications", "health.chronic_condition", "messages.private_emails"]
+    },
+    {
+      "id": "apartment_rental",
+      "label_en": "apartment rental",
+      "label_he": "שכירת דירה",
+      "expected": ["personal.full_name", "personal.phone", "personal.email", "work.employer", "work.job_title", "finance.salary_range", "home.current_rent", "personal.age_over_18"],
+      "reserved_for_expert": [],
+      "never_in_scope": ["health.er_report", "health.allergies", "health.medications", "health.chronic_condition", "messages.private_emails"]
+    },
+    {
+      "id": "job_application",
+      "label_en": "job application",
+      "label_he": "הגשת מועמדות לעבודה",
+      "expected": ["personal.full_name", "personal.email", "personal.phone", "work.job_title", "work.employer", "work.cv_summary", "address.city", "personal.age_over_18"],
+      "reserved_for_expert": [],
+      "never_in_scope": ["health.er_report", "health.allergies", "health.medications", "health.chronic_condition", "finance.salary", "finance.existing_loans", "personal.national_id", "messages.private_emails"]
+    },
+    {
+      "id": "medical_appointment",
+      "label_en": "medical appointment",
+      "label_he": "קביעת תור רפואי",
+      "expected": ["personal.full_name", "personal.national_id", "personal.phone", "personal.birth_date", "health.allergies", "health.medications", "health.chronic_condition", "health.er_report"],
+      "reserved_for_expert": [],
+      "never_in_scope": ["finance.salary", "finance.existing_loans", "work.employer", "messages.private_emails"]
+    },
+    {
+      "id": "food_delivery",
+      "label_en": "food delivery order",
+      "label_he": "הזמנת משלוח אוכל",
+      "expected": ["personal.first_name", "address.full", "personal.phone", "health.allergies"],
+      "reserved_for_expert": [],
+      "never_in_scope": ["personal.national_id", "finance.salary", "finance.existing_loans", "finance.salary_range", "bank.covers_deposit", "bank.covers_deductible", "health.er_report", "health.medications", "health.chronic_condition", "messages.private_emails"]
+    }
+  ]
+}
