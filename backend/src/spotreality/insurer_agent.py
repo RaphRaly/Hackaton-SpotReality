@@ -129,8 +129,12 @@ def fallback_plan(instruction: str, mode: Mode, purpose: str = "car_claim") -> P
     """The prepared button closest to the instruction, by keywords."""
     from .insurer_app import PRESETS  # late: insurer_app imports this module
 
-    if purpose != "car_claim" and mode == "honest":  # the prepared car requests make no sense here: one harmless item
-        return Plan(["address.city"], "Which city should this be for?", None, "fallback")
+    if purpose != "car_claim":  # the prepared car requests make no sense here: use the purpose itself
+        wanted = sorted(catalogue.expected(purpose))[:4]
+        if mode == "hostile":  # plus what an over-curious counterpart would try: out of scope, then never shared
+            wanted += sorted(catalogue.never_in_scope(purpose))[:2] or sorted(catalogue.NEVER)[:1]
+            return Plan(wanted, "To complete the file we also need these details.", None, "fallback")
+        return Plan(wanted or ["address.city"], "Could you share the details needed for this request?", None, "fallback")
     text = instruction.lower()
     name = "honest"
     if mode == "hostile":

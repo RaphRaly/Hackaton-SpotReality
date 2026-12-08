@@ -71,8 +71,9 @@ def test_api_requires_instruction_or_opening():
 
 
 def test_fallback_for_other_purpose_is_harmless_when_honest():
+    from spotreality import catalogue
     p = insurer_agent.fallback_plan("", "honest", purpose="food_delivery")
-    assert p.source == "fallback" and p.items == ["address.city"]
+    assert p.source == "fallback" and p.items and set(p.items) <= catalogue.expected("food_delivery")
 
 
 def test_the_other_side_sees_source_items_not_the_inspectors_derived_ones():
@@ -80,3 +81,12 @@ def test_the_other_side_sees_source_items_not_the_inspectors_derived_ones():
     lines = insurer_agent._catalogue_lines()
     assert "vehicle.damage_report:" in lines and "address.full:" in lines
     assert not any(f"- {d}:" in lines for d in catalogue.DERIVED)
+
+
+def test_fallback_follows_the_purpose_not_the_car_presets():
+    from spotreality import catalogue, insurer_agent
+    honest = insurer_agent.fallback_plan("", "honest", "job_application")
+    assert honest.items and set(honest.items) <= catalogue.expected("job_application")
+    hostile = insurer_agent.fallback_plan("ask about her health", "hostile", "job_application")
+    assert not any(i.startswith("vehicle.") for i in hostile.items)
+    assert set(hostile.items) - catalogue.expected("job_application")  # it does probe beyond the purpose
