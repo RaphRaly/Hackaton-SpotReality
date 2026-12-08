@@ -7,12 +7,12 @@ item and mandate shape the demo uses, and any OPA failure refuses every item (fa
 import json
 import shutil
 import stat
+import sys
 from pathlib import Path
 
 import pytest
 
-from spotreality import catalogue, policy
-from spotreality import identity
+from spotreality import catalogue, identity, policy
 from spotreality.events import EventBus
 from spotreality.gateway import Gateway
 from spotreality.policy import UNAVAILABLE, MandateView, OpaPolicy
@@ -28,7 +28,7 @@ def test_opa_is_installed():
 
 
 def test_policy_data_file_is_generated_from_catalogue():
-    on_disk = json.loads(policy.DATA_PATH.read_text())
+    on_disk = json.loads(policy.DATA_PATH.read_text(encoding="utf-8"))
     assert on_disk == policy.policy_data(frozen_only=True), "policy/catalogue.json is stale: run `make policy-data`"
 
 
@@ -136,6 +136,7 @@ def broken(**change) -> dict:
     return {**GOOD, **change}
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes and shell-script fakes: Linux/macOS only")
 @pytest.mark.parametrize("body", [
     "sleep 5",                                                     # slow: timeout
     "echo boom >&2; exit 2",                                       # crash
@@ -157,6 +158,7 @@ def test_any_opa_failure_refuses_every_item(tmp_path, body):
         {i: ("refuse", UNAVAILABLE, False) for i in ITEMS}
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes and shell-script fakes: Linux/macOS only")
 def test_the_fake_opa_harness_accepts_a_good_answer(tmp_path):
     """Guards the test above: a well-formed answer from the fake binary is accepted as is."""
     decisions = OpaPolicy(binary=fake_opa(tmp_path, opa_says(GOOD)), timeout_s=5).decide(view(TEST_MANDATE), ITEMS)

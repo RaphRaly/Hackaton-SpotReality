@@ -14,7 +14,7 @@ from typing import Literal
 from jsonschema import Draft202012Validator
 
 SCHEMA_PATH = Path(__file__).resolve().parents[3] / "docs" / "events.schema.json"
-_VALIDATOR = Draft202012Validator(json.loads(SCHEMA_PATH.read_text()))
+_VALIDATOR = Draft202012Validator(json.loads(SCHEMA_PATH.read_text(encoding="utf-8")))
 
 Side = Literal["dana", "insurer"]
 

@@ -36,7 +36,7 @@ PROBE_LIMIT = 5     # after 5 items refused at step 5, the insurer is probing: t
 
 
 def load_vault() -> dict:
-    data = json.loads(VAULT_PATH.read_text())
+    data = json.loads(VAULT_PATH.read_text(encoding="utf-8"))
     data.pop("_comment", None)
     return data
 

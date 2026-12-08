@@ -4,6 +4,7 @@ Step 1 of the gateway trusts nothing the caller says about itself: the request m
 Dana pinned for the claimed sender, for audience "dana", recently, with a nonce never seen before.
 """
 
+import sys
 import time
 
 import pytest
@@ -151,6 +152,7 @@ def test_edited_card_fails_its_self_signature():
     assert not identity.verify_card(card, pin).ok
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes and shell-script fakes: Linux/macOS only")
 def test_private_keys_are_not_readable_by_others():
     identity.public_key_bytes("insurer")
     mode = (identity.keys_dir() / "insurer.key").stat().st_mode
@@ -159,4 +161,4 @@ def test_private_keys_are_not_readable_by_others():
 
 def test_keys_folder_ignores_itself_so_keys_never_reach_git():
     identity.public_key_bytes("insurer")
-    assert (identity.keys_dir() / ".gitignore").read_text() == "*\n"
+    assert (identity.keys_dir() / ".gitignore").read_text(encoding="utf-8") == "*\n"

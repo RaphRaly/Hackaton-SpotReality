@@ -1,0 +1,11 @@
+ACE sur Windows
+===============
+
+LANCER-ACE.bat   Demarre tout (Dana 8001, assureur 8002, ecrans 5173), verifie que tout marche, ouvre les ecrans.
+                 Arrete d'abord les anciennes instances. Premiere fois : installe ce qui manque (Internet requis).
+                 Chemins avec espaces OK, pas besoin de droits administrateur. Journaux : windows\logs.
+ARRETER-ACE.bat  Arrete tout.
+VERIFIER-ACE.bat Verifie un ACE deja demarre (serveurs, ecrans, cle du proprietaire, cles, OPA et sa vitesse).
+TESTER-ACE.bat   Lance tous les tests sur cette machine, rapport dans tests-windows.txt.
+
+Avant le jury : PC branche sur secteur (sur batterie, Chrome peut figer les onglets en arriere-plan).

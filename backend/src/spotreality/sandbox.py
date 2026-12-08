@@ -99,7 +99,7 @@ def run(name: str, fields: dict) -> Outcome:
     if missing:
         return _trapped(f"refused before running: input {', '.join(missing)} is not allowed by the mandate")
     try:
-        source = (MODULES_DIR / manifest.file).read_text()
+        source = (MODULES_DIR / manifest.file).read_text(encoding="utf-8")
     except OSError:
         return _trapped(f"refused: module '{name}' cannot be loaded")
     return run_wat(source, encode_inputs(manifest, fields))

@@ -29,3 +29,7 @@ target/
 presentation_guide_gm11.pdf
 winners_examples_gm11.pdf
 .claude/worktrees/
+
+# Windows test outputs and logs (windows/*.bat)
+windows/tests-windows.txt
+windows/logs/
