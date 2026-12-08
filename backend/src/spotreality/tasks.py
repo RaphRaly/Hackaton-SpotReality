@@ -121,8 +121,10 @@ def opa_decide(items: list[str], granted: frozenset[str], site: str, recipient: 
     request = {"items": items, "granted": sorted(granted), "never": sorted(NEVER), "site": site,
                "recipient": recipient, "active": active, "reads_left": reads_left}
     try:
-        run = subprocess.run(["opa", "eval", "--format", "json", "--stdin-input", "--data", str(POLICY_PATH), QUERY],
-                             input=json.dumps(request).encode(), capture_output=True, timeout=2.0, check=True)
+        # A relative name from the policy folder: on Windows OPA reads "C:\\..." in --data as a prefix.
+        run = subprocess.run(["opa", "eval", "--format", "json", "--stdin-input", "--data", POLICY_PATH.name, QUERY],
+                             input=json.dumps(request).encode(), capture_output=True, timeout=3.0, check=True,
+                             cwd=POLICY_PATH.parent)
         value = json.loads(run.stdout)["result"][0]["expressions"][0]["value"]
         return {i: value[i] if isinstance(value.get(i), dict) and value[i].get("verdict") in ("pass", "refuse")
                 else {"verdict": "refuse", "reason": "no decision"} for i in items}

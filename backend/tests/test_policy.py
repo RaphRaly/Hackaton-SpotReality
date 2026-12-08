@@ -9,6 +9,8 @@ import shutil
 import stat
 from pathlib import Path
 
+import sys
+
 import pytest
 
 from spotreality import catalogue, policy
@@ -130,6 +132,7 @@ def broken(**change) -> dict:
     return {**GOOD, **change}
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes and shell-script fakes: Linux/macOS only")
 @pytest.mark.parametrize("body", [
     "sleep 5",                                                     # slow: timeout
     "echo boom >&2; exit 2",                                       # crash
@@ -151,6 +154,7 @@ def test_any_opa_failure_refuses_every_item(tmp_path, body):
         {i: ("refuse", UNAVAILABLE, False) for i in ITEMS}
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes and shell-script fakes: Linux/macOS only")
 def test_the_fake_opa_harness_accepts_a_good_answer(tmp_path):
     """Guards the test above: a well-formed answer from the fake binary is accepted as is."""
     decisions = OpaPolicy(binary=fake_opa(tmp_path, opa_says(GOOD)), timeout_s=5).decide(view(TEST_MANDATE), ITEMS)

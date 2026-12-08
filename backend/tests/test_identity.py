@@ -6,6 +6,8 @@ Dana pinned for the claimed sender, for audience "dana", recently, with a nonce 
 
 import time
 
+import sys
+
 import pytest
 
 from spotreality import identity, ports
@@ -151,6 +153,7 @@ def test_edited_card_fails_its_self_signature():
     assert not identity.verify_card(card, pin).ok
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes and shell-script fakes: Linux/macOS only")
 def test_private_keys_are_not_readable_by_others():
     identity.public_key_bytes("insurer")
     mode = (identity.keys_dir() / "insurer.key").stat().st_mode

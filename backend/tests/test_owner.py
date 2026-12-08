@@ -1,5 +1,7 @@
 """Dana's controls (/api/*) answer only to Dana: the owner token, which the insurer's agent never holds."""
 
+import sys
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -34,6 +36,7 @@ def test_dana_with_her_token_reaches_her_controls():
     assert client.get("/api/state").status_code == 200
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes and shell-script fakes: Linux/macOS only")
 def test_owner_token_is_stable_long_and_never_in_git():
     t = identity.owner_token()
     assert t == identity.owner_token() and len(t) >= 40
