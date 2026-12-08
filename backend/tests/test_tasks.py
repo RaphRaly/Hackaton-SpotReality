@@ -1,5 +1,6 @@
 """Tasks of Dana's own AI: the whole chain, and every way to cheat it. Each attack here has a test."""
 
+import shutil
 import time
 from pathlib import Path
 
@@ -7,7 +8,16 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from spotreality import agent_mcp, dana_app, forms, identity, llm, mandate, tasks, tasks_api
+from spotreality import (
+    agent_mcp,
+    dana_app,
+    forms,
+    identity,
+    llm,
+    mandate,
+    tasks,
+    tasks_api,
+)
 
 SHOP = Path(__file__).resolve().parents[2] / "frontend" / "public" / "pizza-shop.html"
 URL = "http://localhost:5173/pizza-shop.html"
@@ -246,3 +256,14 @@ def test_a_page_without_any_form_field_is_not_taken_as_an_empty_form():
         desk.report(t["task_id"], html="<html><body><div id=app></div><script src=app.js></script></body></html>")
     assert desk.tasks[t["task_id"]].status == "reading_site"  # the AI can still report the fields itself
     assert desk.report(t["task_id"], fields=["Name", "Phone"])["status"] == "waiting_for_dana"
+
+
+@pytest.mark.skipif(shutil.which("opa") is None, reason="needs the opa binary")
+def test_selfcheck_reports_a_missing_server_and_checks_both_opa_policies(monkeypatch, capsys):
+    from spotreality import selfcheck
+    monkeypatch.setenv("DANA_URL", "http://127.0.0.1:9")  # nothing listens there
+    results = selfcheck.check(wait_s=0)
+    assert any(not ok and text.startswith("Dana's server (8001) does not answer") for ok, text in results)
+    assert any(ok and text.startswith("OPA, tasks policy: correct") for ok, text in results)
+    assert any(ok and text.startswith("OPA, gateway policy: correct") for ok, text in results)
+    assert "!!" in capsys.readouterr().out
