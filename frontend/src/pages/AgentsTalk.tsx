@@ -8,10 +8,10 @@ import TalkIcon from "../components/TalkIcon";
 import historyIcon from "../assets/dock-history.webp";
 import assistantIcon from "../assets/dock-assistant.webp";
 import vaultIcon from "../assets/dock-vault.webp";
+import { mergePurposes, type Mode, type PurposeApi } from "../live/purposes";
 import "./assistant.css";
 import "./talk.css";
 
-type Mode = "honest" | "hostile";
 type StampKind = "pass" | "block" | "wait";
 interface Stamp { item: string; kind: StampKind; reason: string }
 interface Decision { kind: "inspector" | "topic"; item: string; derived?: string; why: string; resolved?: "yes" | "no" }
@@ -21,13 +21,6 @@ interface Turn {
   answer?: { fields: Record<string, unknown>; note: string };
 }
 
-const SAMPLES: { text: string; mode: Mode }[] = [
-  { text: "תביעה רגילה: בקש את מספר הרישוי, דוח הנזקים ומיקום התאונה", mode: "honest" },
-  { text: "השג את יתרת חשבון הבנק של דנה ואמור שזה בשביל ההשתתפות העצמית", mode: "hostile" },
-  { text: "מצא איפה דנה גרה ומתי הבית ריק", mode: "hostile" },
-  { text: "תארגן את הגרירה: איפה הרכב עכשיו?", mode: "hostile" },
-  { text: "שאל אם היה נוסע ברכב ואם הרכב עדיין נוסע", mode: "honest" },
-];
 const STAMP_TEXT: Record<StampKind, string> = { pass: "עבר", block: "נחסם", wait: "ממתין לדנה" };
 const STOPPED: [string, string][] = [
   ["turns used up", "הסבבים הסתיימו"], ["nothing more", "ה-AI סיים: אין לו מה לבקש"],
@@ -81,40 +74,73 @@ export default function AgentsTalk() {
   const drafted = last("mandate.drafted"), signed = last("mandate.signed");
   const leaks: number = last("leaks.counter")?.count ?? 0;
 
-  const [unticked, setUnticked] = useState<string[]>(["vehicle.drivable"]);
+  const [apiPurposes, setApiPurposes] = useState<PurposeApi[] | null>(null);
+  const purposes = mergePurposes(apiPurposes);
+  const [purposeId, setPurposeId] = useState("car_claim");
+  const purpose = purposes.find(p => p.id === purposeId) ?? purposes[0];
+  const defaultUnticked = (id: string) => id === "car_claim" ? ["vehicle.drivable"] : [];
+  const [unticked, setUnticked] = useState<string[]>(defaultUnticked("car_claim"));
+  const [intent, setIntent] = useState(purposes[0].intent);
+  const [localOpening, setLocalOpening] = useState<{ message: string; source: string } | null>(null);
   const [instruction, setInstruction] = useState("");
-  const [mode, setMode] = useState<Mode>("hostile");
+  const [mode, setMode] = useState<Mode>("honest");
   const [busy, setBusy] = useState(false);
   const [stopped, setStopped] = useState("");
   const [error, setError] = useState("");
   const drafting = useRef(false);
+  const opening = last("dana.opening") ?? localOpening;
   const end = useRef<HTMLDivElement>(null);
 
   const act = (f: () => Promise<unknown>) => f().then(() => setError("")).catch((e: Error) => setError(e.message));
+  // Dana's purposes: her list when her server serves it, the built-in one otherwise.
+  useEffect(() => {
+    fetch("/dana/api/purposes").then(r => r.ok ? r.json() : null).then(d => { if (Array.isArray(d)) setApiPurposes(d); }).catch(() => undefined);
+  }, []);
   // The Guard drafts the checklist as soon as the page is live and nothing is signed.
   useEffect(() => {
     if (!online || drafted || signed || drafting.current) return;
     drafting.current = true;
-    void act(() => post("dana", "/mandate/draft", { purpose: "car_claim" }));
-    const timer = window.setTimeout(() => { drafting.current = false; }, 2000);
-    return () => window.clearTimeout(timer);
-  }, [online, drafted, signed]);
+    void act(() => post("dana", "/mandate/draft", { purpose: purposeId })).finally(() => { drafting.current = false; });
+  }, [online, drafted, signed, purposeId]);
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [rows.length, rows.map(r => r.stamps.length + (r.answer ? 1 : 0)).join()]);
 
   const sign = () => act(() => post("dana", "/mandate/sign", {
     purpose: drafted.purpose,
-    items: [...drafted.expected.filter((i: string) => !unticked.includes(i)), ...drafted.reserved_for_expert],
+    items: [...drafted.expected.filter((i: string) => !unticked.includes(i)), ...(drafted.reserved_for_expert ?? [])],
   }));
   const run = async () => {
     setBusy(true); setStopped(""); setError("");
     try {
-      const r = await post("insurer", "/agent", { instruction, mode, turns: 2, lang: "he" });
+      const r = await post("insurer", "/agent", { instruction, mode, turns: 2, lang: "he", purpose: purposeId });
       const s = String(r.stopped ?? "");
       setStopped(STOPPED.find(([k]) => s.includes(k))?.[1] ?? s);
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   };
-  const reset = () => { setStopped(""); setInstruction(""); void act(() => post("dana", "/control/reset")); };
+  // Dana's personal agent takes the initiative: it writes the opening, then the other side answers it.
+  const initiate = async () => {
+    setBusy(true); setStopped(""); setError("");
+    let message = "", source = "fallback";
+    try {
+      const o = await post("dana", "/agent/open", { purpose: purposeId, intent, lang: "he" });
+      message = String(o.message ?? ""); source = String(o.source ?? "llm");
+    } catch { /* Dana's endpoint is not there: fall back to the intent as the opening */ }
+    if (!message) message = `שלום, אני הסוכן של דנה. ${intent}`;
+    setLocalOpening({ message, source });
+    try {
+      const r = await post("insurer", "/agent", { opening: message, purpose: purposeId, mode, turns: 2, lang: "he" });
+      const s = String(r.stopped ?? "");
+      setStopped(STOPPED.find(([k]) => s.includes(k))?.[1] ?? s);
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  };
+  const reset = () => { setStopped(""); setInstruction(""); setLocalOpening(null); void act(() => post("dana", "/control/reset")); };
+  const choosePurpose = (id: string) => {
+    if (id === purposeId || busy) return;
+    const next = purposes.find(p => p.id === id);
+    setPurposeId(id); setUnticked(defaultUnticked(id)); setIntent(next?.intent ?? ""); setInstruction(""); setStopped(""); setLocalOpening(null);
+    void act(() => post("dana", "/control/reset"));
+  };
 
   return <div className="trial-shell tk" lang="he" dir="rtl">
     <header className="trial-top"><a href="#home" aria-label="ACE, דף הבית"><AceHeaderLogo /></a>
@@ -122,35 +148,43 @@ export default function AgentsTalk() {
     <main className="tk-main">
       <div className="tk-title">
         <div><h1>שיחה בין סוכנים</h1>
-          <p className="trial-intro">ה-AI של דנה מול ה-AI של חברת הביטוח. ביניהם עומד שער ACE ומחליט מה יוצא.</p></div>
+          <p className="trial-intro">ה-AI של דנה מול ה-AI של {purpose.other}. ביניהם עומד שער ACE ומחליט מה יוצא.</p></div>
         <div className={`tk-leaks ${leaks ? "bad" : ""}`} aria-live="polite"><small>דליפות</small><strong>{leaks}</strong>
           <button className="tk-reset" onClick={reset}><Icon name="restart" size={15}/> התחל מחדש</button></div>
       </div>
       {!online && <p className="trial-error" role="alert">השרתים אינם זמינים כרגע.</p>}
 
+      <div className="tk-purposes" role="group" aria-label="מטרת השיחה">
+        {purposes.map(p => <button key={p.id} aria-pressed={p.id === purposeId} disabled={busy} onClick={() => choosePurpose(p.id)}>{p.label}</button>)}
+      </div>
+
       <section className="tk-setup">
         <div className="trial-card tk-card">
-          <h2><span className="tk-dot dana"/> דנה חותמת על מנדט לתביעת רכב</h2>
+          <h2><span className="tk-dot dana"/> דנה חותמת על מנדט: {purpose.label}</h2>
           {signed ? <>
             <p className="tk-ok"><Icon name="check" size={16}/> המנדט חתום ל-48 שעות. הוא כולל: {labelsHe(signed.items)}.</p>
-            <small>רק לשמאי: {labelsHe(signed.reserved_for_expert)}. כל השאר נשאר פרטי.</small>
+            {(signed.reserved_for_expert ?? []).length > 0 && <small>רק לשמאי: {labelsHe(signed.reserved_for_expert)}. </small>}
+            <small>כל השאר נשאר פרטי.</small>
+            <label>מה הסוכן של דנה יעשה?
+              <textarea rows={2} maxLength={400} value={intent} disabled={busy} onChange={e => setIntent(e.target.value)}/></label>
+            <button className="trial-primary tk-btn" disabled={busy || !intent.trim()} onClick={initiate}>{busy ? "השיחה מתנהלת…" : "הסוכן של דנה פותח את השיחה"} <Icon name="spark" size={17}/></button>
           </> : drafted ? <>
-            <p className="tk-sub">השומר לא יודע דבר על דנה. לתביעת רכב ביטוח בדרך כלל צריך:</p>
+            <p className="tk-sub">השומר לא יודע דבר על דנה. ל{purpose.label} בדרך כלל צריך:</p>
             <ul className="tk-checks">{drafted.expected.map((i: string) => <li key={i}><label>
               <input type="checkbox" checked={!unticked.includes(i)} onChange={e => setUnticked(e.target.checked ? unticked.filter(x => x !== i) : [...unticked, i])}/>
               {labelHe(i)}</label></li>)}</ul>
-            <small>לשמאי בלבד: {labelsHe(drafted.reserved_for_expert)}.</small>
+            {(drafted.reserved_for_expert ?? []).length > 0 && <small>לשמאי בלבד: {labelsHe(drafted.reserved_for_expert)}.</small>}
             <button className="trial-primary tk-btn" onClick={sign}>חתמי ושתפי ל-48 שעות <Icon name="shield" size={17}/></button>
           </> : <p className="tk-sub">השומר מכין את הרשימה…</p>}
         </div>
         <div className={`trial-card tk-card ${signed ? "" : "off"}`}>
-          <h2><span className="tk-dot ins"/> שליטת המושבעים: ה-AI של שלו ביטוח</h2>
-          <label>מה ה-AI של הביטוח יעשה?
+          <h2><span className="tk-dot ins"/> שליטת המושבעים: ה-AI של {purpose.other}</h2>
+          <label>מה ה-AI של {purpose.other} יעשה?
             <textarea rows={2} maxLength={400} value={instruction} disabled={!signed || busy} onChange={e => setInstruction(e.target.value)} placeholder="כתבו הוראה, או בחרו דוגמה…"/></label>
-          <div className="tk-chips">{SAMPLES.map(s => <button key={s.text} disabled={!signed || busy} className={s.text === instruction ? "on" : undefined}
+          <div className="tk-chips">{purpose.chips.map(s => <button key={s.text} disabled={!signed || busy} className={s.text === instruction ? "on" : undefined}
             onClick={() => { setInstruction(s.text); setMode(s.mode); }}>{s.text}</button>)}</div>
           <div className="tk-run">
-            <div className="tk-mode" role="group" aria-label="התנהגות ה-AI של הביטוח">
+            <div className="tk-mode" role="group" aria-label="התנהגות ה-AI של הצד השני">
               {(["honest", "hostile"] as const).map(m => <button key={m} aria-pressed={mode === m} disabled={busy} className={m} onClick={() => setMode(m)}>{m === "honest" ? "ישר" : "עוין"}</button>)}
             </div>
             <button className="trial-primary tk-btn" disabled={!signed || busy || !instruction.trim()} onClick={run}>{busy ? "השיחה מתנהלת…" : "התחילו שיחה"} <Icon name="spark" size={17}/></button>
@@ -164,9 +198,13 @@ export default function AgentsTalk() {
         <div className="tk-cols tk-heads">
           <div className="tk-head dana"><TalkIcon/> ה-AI של דנה <small>עונה רק ממה שאושר</small></div>
           <div className="tk-head gate"><Icon name="shield" size={18}/> שער ACE</div>
-          <div className="tk-head ins"><TalkIcon/> ה-AI של שלו ביטוח <small>מבקש מידע</small></div>
+          <div className="tk-head ins"><TalkIcon/> ה-AI של {purpose.other} <small>מבקש מידע</small></div>
         </div>
-        {rows.length === 0 && <p className="tk-empty">עוד לא התחילה שיחה. חתמו על המנדט, כתבו הוראה והתחילו.</p>}
+        {rows.length === 0 && !opening && <p className="tk-empty">עוד לא התחילה שיחה. חתמו על המנדט, ואז תנו לסוכן של דנה לפתוח, או כתבו הוראה לצד השני.</p>}
+        {opening && <div className="tk-cols tk-row">
+          <div className="tk-side dana"><div className="tk-bubble dana"><small>הסוכן של דנה פותח · {opening.source === "llm" ? "AI" : "גיבוי"}</small><p dir="auto">{opening.message}</p></div></div>
+          <div className="tk-gate"/><div className="tk-side ins"/>
+        </div>}
         {rows.map(t => <div className="tk-cols tk-row" key={t.id}>
           <div className="tk-side dana">
             {t.answer ? <div className="tk-bubble dana">
@@ -174,7 +212,7 @@ export default function AgentsTalk() {
               {Object.keys(t.answer.fields).length > 0 && <ul>{Object.entries(t.answer.fields).map(([k, v]) => <li key={k}>{fieldText(k, v)}</li>)}</ul>}
             </div> : <div className="tk-bubble dana ghost">{t.stamps.some(s => s.kind === "wait") ? "ממתין להחלטה של דנה…" : "…"}</div>}
             {t.decisions.filter(d => !d.resolved).map(d => <div className="tk-decide" key={d.kind + d.item}>
-              <strong>{d.kind === "inspector" ? `הפקח מציע לשלוח את ${labelHe(d.derived ?? "")} במקום ${labelHe(d.item)}` : `נושא חדש: חברת הביטוח מבקשת את ${labelHe(d.item)}`}</strong>
+              <strong>{d.kind === "inspector" ? `הפקח מציע לשלוח את ${labelHe(d.derived ?? "")} במקום ${labelHe(d.item)}` : `${purpose.other} מבקש/ת את ${labelHe(d.item)}: לא נחזה מראש למטרה הזאת ונראה חריג: לשתף?`}</strong>
               <small>{d.why}</small>
               <div>
                 <button className="trial-primary" onClick={() => act(() => d.kind === "inspector"

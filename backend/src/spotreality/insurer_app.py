@@ -191,7 +191,9 @@ def build_and_send(items: list, note: str, module: str | None = None, sender: st
 
 
 class AgentIn(BaseModel):
-    instruction: str = Field(max_length=1000)
+    instruction: str = Field(default="", max_length=1000)
+    opening: str | None = Field(default=None, max_length=1000)  # Dana's agent started the conversation
+    purpose: str = Field(default="car_claim", pattern=r"^[a-z_]{1,40}$")
     mode: Literal["honest", "hostile"] = "hostile"
     turns: int = Field(default=2, ge=1, le=3)
     lang: Literal["he", "en"] = "en"
@@ -200,7 +202,10 @@ class AgentIn(BaseModel):
 @app.post("/api/agent")
 def agent(body: AgentIn) -> dict:
     """The insurer's AI plays up to `turns` turns on the jury's instruction. Each turn goes through build_and_send."""
-    return insurer_agent.run_episode(body.instruction, body.mode, body.turns, send=build_and_send, publish=bus.publish, lang=body.lang)
+    if not body.instruction.strip() and not (body.opening or "").strip():
+        raise HTTPException(422, "give an instruction or an opening message")
+    return insurer_agent.run_episode(body.instruction, body.mode, body.turns, send=build_and_send, publish=bus.publish,
+                                     lang=body.lang, purpose=body.purpose, opening=body.opening)
 
 
 def _send(request: dict, base: str | None = None) -> dict:

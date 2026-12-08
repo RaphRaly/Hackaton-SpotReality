@@ -32,7 +32,8 @@ export const ITEM_LABEL_HE: Record<string, string> = {
   "driver.birth_date": "תאריך לידה",
   "driver.age_over_24": "נהגת מעל גיל 24",
 };
-export const labelHe = (item: string) => ITEM_LABEL_HE[item] ?? item;
+// An id with no Hebrew label is shown as is, as a left-to-right island so it never garbles the RTL line.
+export const labelHe = (item: string) => ITEM_LABEL_HE[item] ?? `\u2066${item}\u2069`;
 export const labelsHe = (items: string[]) => items.map(labelHe).join(", ");
 
 export const label = (item: string) => ITEM_LABEL[item] ?? item;
