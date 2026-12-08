@@ -22,11 +22,11 @@ export default function Case({ n }: { n: number }) {
   return (
     <article className="mx-auto flex max-w-6xl flex-col gap-8">
       <div className="ace-guilloche flex flex-col gap-3 rounded-[3px] p-5 shadow-[inset_0_0_0_1px_var(--color-line)] sm:p-7">
-        <button onClick={() => go("home")} className="flex min-h-11 w-fit items-center gap-1 rounded-lg pr-3 font-semibold text-mute hover:text-ink">
-          <Icon name="back" size={20} /> All ten cases
+        <button onClick={() => go("examples")} className="flex min-h-11 w-fit items-center gap-1 rounded-lg pe-3 font-semibold text-mute hover:text-ink">
+          <Icon name="back" size={20} className="rotate-180" /> כל עשרת המקרים
         </button>
         <div className="flex flex-wrap items-center gap-3">
-          <span className="font-mono text-lg font-semibold text-mute">Case {c.n} of {CASES.length}</span>
+          <span className="font-mono text-lg font-semibold text-mute">מקרה {c.n} מתוך {CASES.length}</span>
           <OriginBadge c={c} />
         </div>
         <h1 className="m-0 max-w-[30ch] text-[clamp(28px,4vw,42px)] font-extrabold leading-tight wide">{c.title}</h1>
@@ -34,32 +34,32 @@ export default function Case({ n }: { n: number }) {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="flex flex-col gap-2">
-          <div className="field-label">{c.origin === "risk" ? "The risk" : "What happened"}</div>
+          <div className="field-label">{c.origin === "risk" ? "הסיכון" : "מה קרה"}</div>
           <p className="m-0 max-w-[65ch] text-lg leading-relaxed">{c.what}</p>
         </section>
         <section className="flex flex-col gap-2">
-          <div className="field-label">The scenario</div>
+          <div className="field-label">התרחיש</div>
           <p className="m-0 max-w-[65ch] text-lg leading-relaxed">{c.scenario}</p>
         </section>
       </div>
 
       <section className="flex flex-col gap-3">
-        <div className="field-label">Step by step</div>
+        <div className="field-label">צעד אחר צעד</div>
         <div className="overflow-x-auto rounded-[3px] bg-white shadow-[0_0_0_1px_var(--color-line)]">
-          <table className="w-full min-w-[720px] border-collapse text-left text-[17px]">
+          <table className="w-full min-w-[720px] border-collapse text-start text-[17px]">
             <thead>
               <tr className="bg-ink text-white">
-                <th scope="col" className="w-[24%] p-3 font-semibold">Step</th>
-                <th scope="col" className="w-[30%] p-3 font-semibold">Without our solution</th>
-                <th scope="col" className="p-3 font-semibold">With our solution</th>
+                <th scope="col" className="w-[24%] p-3 text-start font-semibold">שלב</th>
+                <th scope="col" className="w-[30%] p-3 text-start font-semibold">בלי הפתרון שלנו</th>
+                <th scope="col" className="p-3 text-start font-semibold">עם הפתרון שלנו</th>
               </tr>
             </thead>
             <tbody>
               {c.rows.map((r) => (
                 <tr key={r.step} className="border-t border-line align-top">
-                  <th scope="row" className="p-3 font-semibold">{r.step}</th>
-                  <td className="border-l-4 border-stamp/70 bg-stamp-soft/60 p-3">{r.without}</td>
-                  <td className="border-l-4 border-pass bg-pass-soft/60 p-3">
+                  <th scope="row" className="p-3 text-start font-semibold">{r.step}</th>
+                  <td className="border-s-4 border-stamp/70 bg-stamp-soft/60 p-3">{r.without}</td>
+                  <td className="border-s-4 border-pass bg-pass-soft/60 p-3">
                     {r.part && <b className="text-pass-ink">{r.part}: </b>}{r.with}
                   </td>
                 </tr>
@@ -69,14 +69,14 @@ export default function Case({ n }: { n: number }) {
         </div>
       </section>
 
-      <section className="certificate ace-watermark flex flex-col gap-2 rounded-[3px] p-6 pr-28">
-        <div className="field-label">The result</div>
+      <section className="certificate ace-watermark flex flex-col gap-2 rounded-[3px] p-6 pe-28">
+        <div className="field-label">התוצאה</div>
         <p className="m-0 text-xl font-bold leading-snug">{c.result}</p>
-        <p className="m-0 text-mute"><b className="text-ink">Kept home:</b> {c.saved}. <b className="text-ink">Stopped by:</b> {c.stoppedBy}.</p>
+        <p className="m-0 text-mute"><b className="text-ink">נשאר בבית:</b> {c.saved}. <b className="text-ink">נעצר בזכות:</b> {c.stoppedBy}.</p>
       </section>
 
       <section className="flex flex-col gap-3">
-        <div className="field-label">What is built today</div>
+        <div className="field-label">מה בנוי היום</div>
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {c.status.map((s) => (
             <li key={s.text} className="flex flex-wrap items-start gap-3">
@@ -87,15 +87,15 @@ export default function Case({ n }: { n: number }) {
         </ul>
         {c.live && (
           <div className="flex flex-wrap items-center gap-3 rounded-[3px] border-2 border-ink bg-white p-4">
-            <span className="flex-1 basis-72">In the live demo, press <b>{c.live}</b> on the insurer’s controls.</span>
-            <Button onClick={() => go("live")}><Icon name="play" size={16} /> Try it live</Button>
+            <span className="flex-1 basis-72">בדמו החי, לחצו על <b dir="ltr">{c.live}</b> בפקדים של חברת הביטוח.</span>
+            <Button onClick={() => go("lab")}><Icon name="play" size={16} /> לנסות בלייב</Button>
           </div>
         )}
       </section>
 
-      <nav aria-label="Other cases" className="flex flex-wrap justify-between gap-3 border-t border-line pt-4">
-        {prev ? <a href={`#case-${prev.n}`} className="flex min-h-11 items-center gap-1 font-semibold text-pen hover:underline"><Icon name="back" size={18} /> {prev.n}. {prev.title}</a> : <span />}
-        {next && <a href={`#case-${next.n}`} className="flex min-h-11 items-center gap-1 text-right font-semibold text-pen hover:underline">{next.n}. {next.title} <Icon name="back" size={18} className="rotate-180" /></a>}
+      <nav aria-label="מקרים נוספים" className="flex flex-wrap justify-between gap-3 border-t border-line pt-4">
+        {prev ? <a href={`#case-${prev.n}`} className="flex min-h-11 items-center gap-1 font-semibold text-pen hover:underline"><Icon name="back" size={18} className="rotate-180" /> {prev.n}. {prev.title}</a> : <span />}
+        {next && <a href={`#case-${next.n}`} className="flex min-h-11 items-center gap-1 font-semibold text-pen hover:underline">{next.n}. {next.title} <Icon name="back" size={18} /></a>}
       </nav>
     </article>
   );

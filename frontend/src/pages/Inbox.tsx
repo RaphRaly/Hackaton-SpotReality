@@ -11,7 +11,7 @@ export default function Inbox({ id }: { id?: string }) {
   return (
     <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[420px_minmax(0,1fr)] lg:items-start">
       {showList && <ContactList selected={id} />}
-      {id === "new" ? <NewRequest /> : id ? <Conversation contact={contactById(id)} key={id} /> : wide ? <Empty /> : null}
+      {id === "examples" ? <NewRequest /> : id ? <Conversation contact={contactById(id)} key={id} /> : wide ? <Empty /> : null}
     </div>
   );
 }
@@ -42,11 +42,12 @@ function ContactList({ selected }: { selected?: string }) {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="m-0 text-3xl font-extrabold wide">Conversations</h1>
+        <h1 className="m-0 text-3xl font-extrabold wide">Example conversations</h1>
       </div>
-      <a href="#inbox-new" className={`flex min-h-14 items-center gap-3 rounded-2xl px-4 font-bold ${selected === "new" ? "bg-pen text-white" : "bg-white text-pen shadow-[0_0_0_2px_var(--color-pen)]"}`}>
+      <a href="#live" className={`flex min-h-14 items-center gap-3 rounded-2xl px-4 font-bold ${selected === "live" ? "bg-pen text-white" : "bg-white text-pen shadow-[0_0_0_2px_var(--color-pen)]"}`}>
         <Icon name="plus" size={20} stroke={2.4} /> New request
       </a>
+      <a href="#inbox-examples" className="font-semibold text-pen underline">Explore sample mandates</a>
       {groups.map((g) => (
         <div key={g.key} className="flex flex-col gap-2">
           <h2 className="m-0 px-1 text-sm font-semibold text-mute">{g.title}</h2>
@@ -166,7 +167,7 @@ function Conversation({ contact: c }: { contact: Contact }) {
           </ul>
           <div className="px-5 pb-4">
             <Button onClick={() => { st.addMessages(c.id, [{ who: "you", text: `Start: ${INSURER_REQUESTS.find((r) => r.id === row)!.label.toLowerCase()}.` }, { who: "mine", text: "I’ve drafted the mandate with only those items. Sign it on your phone to send." }]); }} disabled={revoked || c.access === "blocked"}>
-              Start this request
+              Preview this request
             </Button>
           </div>
         </details>
@@ -200,7 +201,7 @@ function NewRequest() {
     return (
       <section className="flex flex-col gap-4 rounded-3xl bg-white p-5 shadow-[0_0_0_1px_var(--color-line)] sm:p-6">
         <a href="#inbox" className="flex w-fit items-center gap-1 font-semibold text-mute lg:hidden"><Icon name="back" size={18} /> Conversations</a>
-        <h2 className="m-0 text-2xl font-extrabold wide">What do you need?</h2>
+        <h2 className="m-0 text-2xl font-extrabold wide">Sample mandates</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           {REQUEST_TYPES.map((r) => {
             const c = contactById(r.to);

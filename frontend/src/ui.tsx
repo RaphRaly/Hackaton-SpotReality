@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import token from "./assets/ace-token.webp";
 import type { Contact, Verdict } from "./data";
 
 const PATHS: Record<string, ReactNode> = {
@@ -38,6 +39,17 @@ const WORD = [
   "M120 23.6C117.6 20.1 113.6 18 109 18C101.3 18 95 24.3 95 32C95 39.7 101.3 46 109 46C113.6 46 117.6 43.9 120 40.4L115.2 37C113.7 39.1 111.5 40.2 109 40.2C104.5 40.2 100.8 36.5 100.8 32C100.8 27.5 104.5 23.8 109 23.8C111.5 23.8 113.7 24.9 115.2 27L120 23.6Z",
   "M128 18H148V23.4H132V29.2H145.5V34.4H132V40.6H148V46H128Q126 46 126 44V20Q126 18 128 18Z",
 ];
+
+export function AceHeaderLogo() {
+  return (
+    <svg viewBox="0 0 150 52" width="120" height="42" aria-hidden="true" className="block shrink-0">
+      <image href={token} width="52" height="52" />
+      <g transform="translate(-2 -6)" fill="#14161A" fillRule="evenodd">
+        {WORD.map((path, index) => <path key={index} d={path} />)}
+      </g>
+    </svg>
+  );
+}
 
 export function AceLogo({ tone = "light", mark = false, height = 36, className = "" }: { tone?: "light" | "dark"; mark?: boolean; height?: number; className?: string }) {
   const ink = tone === "dark" ? "#FFFFFF" : "#14161A";

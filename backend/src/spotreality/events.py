@@ -5,6 +5,7 @@ An event that does not match the schema raises: the contract is enforced, not ho
 
 import asyncio
 import json
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -24,38 +25,45 @@ class EventBus:
         self._seq = 0
         self._history: list[dict] = []
         self._max = history
-        self._subscribers: set[asyncio.Queue] = set()
+        self._lock = threading.Lock()
+        self._subscribers: dict[asyncio.Queue, asyncio.AbstractEventLoop] = {}
 
     def publish(self, type_: str, payload: dict) -> dict:
-        event = {
-            "id": uuid.uuid4().hex,
-            "seq": self._seq,
-            "ts": time.time(),
-            "side": self.side,
-            "type": type_,
-            "payload": payload,
-        }
-        _VALIDATOR.validate(event)
-        self._seq += 1
-        self._history.append(event)
-        del self._history[: -self._max]
-        for queue in list(self._subscribers):
-            queue.put_nowait(event)
+        with self._lock:
+            event = {
+                "id": uuid.uuid4().hex,
+                "seq": self._seq,
+                "ts": time.time(),
+                "side": self.side,
+                "type": type_,
+                "payload": payload,
+            }
+            _VALIDATOR.validate(event)
+            self._seq += 1
+            self._history.append(event)
+            del self._history[: -self._max]
+            for queue, loop in self._subscribers.items():
+                loop.call_soon_threadsafe(queue.put_nowait, event)
         return event
 
     @property
     def history(self) -> list[dict]:
-        return list(self._history)
+        with self._lock:
+            return list(self._history)
 
     def clear(self) -> None:
-        self._history.clear()
+        with self._lock:
+            self._history.clear()
 
     async def stream(self):
         """SSE stream: replays the history, then follows live events."""
         queue: asyncio.Queue = asyncio.Queue()
-        self._subscribers.add(queue)
+        with self._lock:
+            self._subscribers[queue] = asyncio.get_running_loop()
+            history = list(self._history)
         try:
-            for event in self.history:
+            yield ": connected\n\n"
+            for event in history:
                 yield _sse(event)
             while True:
                 try:
@@ -64,7 +72,8 @@ class EventBus:
                 except TimeoutError:
                     yield ": keep-alive\n\n"
         finally:
-            self._subscribers.discard(queue)
+            with self._lock:
+                self._subscribers.pop(queue, None)
 
 
 def _sse(event: dict) -> str:

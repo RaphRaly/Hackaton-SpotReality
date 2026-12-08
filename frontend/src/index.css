@@ -177,3 +177,8 @@ b, strong { font-weight: 700; }
 @keyframes nudge { 0%, 100% { box-shadow: 0 0 0 0 rgb(154 91 0 / 0.5); } 50% { box-shadow: 0 0 0 7px rgb(154 91 0 / 0); } }
 .next { outline: 3px solid var(--color-flag); outline-offset: 3px; animation: nudge 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .next { animation: none; } }
+
+/* Hebrew pages (cases): Heebo carries the Hebrew glyphs the brand fonts lack. */
+.he-shell { font-family: "Heebo Variable", var(--font-sans), sans-serif; }
+.he-shell h1, .he-shell h2, .he-shell h3 { font-family: "Heebo Variable", var(--font-display), sans-serif; letter-spacing: 0; }
+.he-shell .wide { letter-spacing: 0; }

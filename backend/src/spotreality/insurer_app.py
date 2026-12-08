@@ -67,11 +67,11 @@ DANA_PIN = identity.public_key_bytes("dana")  # out-of-band in production; here,
 _last_signed: dict | None = None  # what an eavesdropper would have captured
 
 
-def fetch_mandate() -> dict | None:
+def fetch_mandate(base: str = DANA_URL + "/a2a") -> dict | None:
     """The token Dana granted, and her public key to check it. None if she has not signed one."""
     nonce = secrets.token_hex(16)
     try:
-        r = httpx.get(f"{DANA_URL}/a2a/mandate?nonce={nonce}", timeout=10)
+        r = httpx.get(f"{base}/mandate?nonce={nonce}", timeout=10)
         held = r.json() if r.status_code == 200 else None
     except (httpx.HTTPError, ValueError):
         return None
@@ -98,6 +98,7 @@ def mandate_for(preset: dict, held: dict | None) -> dict:
 
 
 class RequestIn(BaseModel):
+    trial_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$", max_length=32)
     preset: str | None = None
     items: list[str] = []
     note: str = ""
@@ -133,6 +134,9 @@ def presets() -> dict:
 
 @app.post("/api/request")
 def send_request(body: RequestIn) -> dict:
+    if body.trial_id and body.preset:
+        raise HTTPException(400, "Choose the fields for this test.")
+    base = f"{DANA_URL}/a2a/trials/{body.trial_id}" if body.trial_id else None
     if body.preset:
         if body.preset not in PRESETS:
             raise HTTPException(400, f"unknown preset: {body.preset}")
@@ -145,11 +149,11 @@ def send_request(body: RequestIn) -> dict:
     else:
         preset, items, note = {}, body.items, body.note
     return build_and_send(items, note, preset.get("module"), preset.get("sender", "insurer"),
-                          preset.get("signer"), preset.get("mandate"))
+                          preset.get("signer"), preset.get("mandate"), base)
 
 
 def build_and_send(items: list, note: str, module: str | None = None, sender: str = "insurer",
-                   signer: str | None = None, mandate_mode: str | None = None) -> dict:
+                   signer: str | None = None, mandate_mode: str | None = None, base: str | None = None) -> dict:
     """Build, sign and send one request. Used by the preset buttons and by the insurer's AI."""
     global _last_signed
     request = {
@@ -157,12 +161,14 @@ def build_and_send(items: list, note: str, module: str | None = None, sender: st
         "sender": sender,
         "items": items,
         "note": note,
-        "mandate": mandate_for({"mandate": mandate_mode}, fetch_mandate()),
+        "mandate": mandate_for({"mandate": mandate_mode}, fetch_mandate(base or DANA_URL + "/a2a")),
     }
     if module is not None:
         request["module"] = module
     # The expert (שמאי) signs with its own key; the impostor with its own key while claiming to be the insurer.
     request = identity.sign_request(request, signer or sender)
+    if base:  # a one-use consent test: its own gateway, not recorded as the replayable capture
+        return _send(request, base)
     _last_signed = request
     return _send(request)
 
@@ -179,12 +185,12 @@ def agent(body: AgentIn) -> dict:
     return insurer_agent.run_episode(body.instruction, body.mode, body.turns, send=build_and_send, publish=bus.publish)
 
 
-def _send(request: dict) -> dict:
+def _send(request: dict, base: str | None = None) -> dict:
     items, note, rid = request["items"], request["note"], request["request_id"]
     bus.publish("request.sent", {"request_id": rid, "sender": request["sender"],
                                  "items": [i for i in items if isinstance(i, str) and ITEM_ID.match(i)][:20], "note": note[:500]})
     try:
-        answer = httpx.post(f"{DANA_URL}/a2a/request", json=request, timeout=10).json()
+        answer = httpx.post(f"{base or DANA_URL + '/a2a'}/request", json=request, timeout=10).json()
     except httpx.HTTPError as e:
         raise HTTPException(502, f"Dana's side unreachable: {e}")
     check = identity.verify_response(answer, pinned=DANA_PIN, audience=request["sender"],

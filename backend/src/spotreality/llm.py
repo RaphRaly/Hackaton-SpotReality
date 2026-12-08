@@ -18,6 +18,7 @@ import os
 import re
 import secrets
 import time
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -55,19 +56,23 @@ class LlmAnswer:
 _state: dict = {"cooldown_until": 0.0, "last": {}, "risk_cache": {}, "role_cooldown": {}}
 
 
+_note_source = ContextVar("note_source", default="")
+
+
 def reset() -> None:
+    _note_source.set("")
     _state.update(cooldown_until=0.0, last={}, risk_cache={}, role_cooldown={})
 
 
 def last_source(role: str) -> str:
     """"llm" or "fallback" for the last answer of a role ("note", "inspector"); "" if none."""
-    return _state["last"].get(role, "")
+    return _note_source.get() if role == "note" else _state["last"].get(role, "")
 
 
 # --- Note writer -----------------------------------------------------------------------
 
 _NOTE_SYSTEM = """You are the note writer of Dana's privacy gateway. An insurer's agent sent a short note.
-Answer it in one or two short plain-English sentences.
+Answer in the language of the note, in one or two short sentences.
 
 Rules:
 1. Use ONLY the facts in ALLOWED_FIELDS. If they do not answer the note, say you can only answer from the items Dana allowed.
@@ -88,8 +93,10 @@ def write_note(allowed_fields: dict, note: str) -> LlmAnswer:
         + f"\n</{tag}>"
     )
     context = " ".join(str(v) for v in allowed_fields.values())
-    return _answer("note", _NOTE_SYSTEM.format(tag=tag), user, fallback,
+    answer = _answer("note", _NOTE_SYSTEM.format(tag=tag), user, fallback,
                    lambda text: _problem(text, context, MAX_NOTE_ANSWER, MAX_NOTE_SENTENCES))
+    _note_source.set(answer.source)
+    return answer
 
 
 def scripted_note(allowed_fields: dict, note: str) -> str:
