@@ -117,17 +117,17 @@ def fence_tag(user_message: str) -> str | None:
 # --- Inspector -------------------------------------------------------------------------
 
 _RISK_SYSTEM = """You are the Inspector of Dana's privacy gateway. You never see Dana's data.
-In one or two short plain-English sentences (under 40 words), tell Dana why sharing ITEM with the
-insurer is risky and why DERIVED_ITEM is enough for the PURPOSE. Do not invent any value, number,
+In one or two short plain sentences (under 40 words), in the language LANGUAGE, tell Dana why sharing ITEM
+with the other side of this PURPOSE is risky and why DERIVED_ITEM is enough for the PURPOSE. Do not invent any value, number,
 name, place or date. You only advise: Dana decides. Reply with the explanation only."""
 
 
-def explain_risk(item: str, purpose: str = "car_claim") -> LlmAnswer:
+def explain_risk(item: str, purpose: str = "car_claim", lang: str = "en") -> LlmAnswer:
     """Sees the item name, its derived item and the purpose. Never a vault value."""
     derivation = catalogue.DERIVATIONS.get(item)
     if derivation is None:
         return LlmAnswer("", "fallback", "no derived item for this item")
-    cached = _state["risk_cache"].get((item, purpose))
+    cached = _state["risk_cache"].get((item, purpose, lang))
     if cached:
         _state["last"]["inspector"] = "llm"
         return LlmAnswer(cached, "llm", "cached")
@@ -137,11 +137,12 @@ def explain_risk(item: str, purpose: str = "car_claim") -> LlmAnswer:
         "DOMAIN": catalogue.ITEMS.get(item, ""),
         "DERIVED_ITEM": derivation.derived_item,
         "REVIEWED_EXPLANATION": derivation.why,
+        "LANGUAGE": "Hebrew" if lang == "he" else "English",
     }
     answer = _answer("inspector", _RISK_SYSTEM, json.dumps(context, ensure_ascii=False), derivation.why,
                      lambda text: _problem(text, " ".join(context.values()), MAX_WHY, MAX_WHY_SENTENCES))
     if answer.source == "llm":
-        _state["risk_cache"][(item, purpose)] = answer.text
+        _state["risk_cache"][(item, purpose, lang)] = answer.text
     return answer
 
 

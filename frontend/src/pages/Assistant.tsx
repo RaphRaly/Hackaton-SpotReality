@@ -83,6 +83,8 @@ export default function Assistant() {
     if (!text || busy) return;
     setBusy(true); setError("");
     try {
+      // A new task starts from a clean conversation on both sides.
+      await Promise.all([post("dana", "/control/reset"), post("insurer", "/control/reset").catch(() => undefined)]);
       const hint = purposeHint(text);
       const d: Draft = await post("dana", "/mandate/draft", hint ? { purpose: hint, intent: text } : { intent: text });
       await loadVault();
@@ -117,7 +119,7 @@ export default function Assistant() {
 
   async function newTask() {
     setBusy(true);
-    try { await post("dana", "/control/reset"); } catch { /* the page restarts anyway */ }
+    try { await Promise.all([post("dana", "/control/reset"), post("insurer", "/control/reset")]); } catch { /* the page restarts anyway */ }
     setBusy(false); setStep("intent"); setDraft(null); setOpening(null); setDone(false); setStopped(""); setError(""); setIntent(""); setHostile(false); setView("chat");
   }
   const navigate = (next: View) => { setView(next); setError(""); };

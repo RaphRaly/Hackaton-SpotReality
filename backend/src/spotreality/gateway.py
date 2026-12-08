@@ -287,7 +287,7 @@ class Gateway:
             self.pending[(rid, item)] = _Pending(item, derived_item, m.mandate_id)
             m.asked.add(item)
             withheld.append(item)
-            self.bus.publish("inspector.proposal", {"request_id": rid, "item": item, "derived_item": derived_item, "why": ports.explain_risk(item)})
+            self.bus.publish("inspector.proposal", {"request_id": rid, "item": item, "derived_item": derived_item, "why": ports.explain_risk(item, m.purpose, "he")})
             self._step(rid, 7, "inspector", "withhold", f"proposed {derived_item} to Dana ({_path('inspector')})", item)
         if not derive:
             self._step(rid, 7, "inspector", "pass", "nothing superfluous")

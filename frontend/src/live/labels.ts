@@ -18,6 +18,7 @@ export const ITEM_LABEL: Record<string, string> = {
 // The same items in Hebrew, for the RTL assistant.
 export const ITEM_LABEL_HE: Record<string, string> = {
   "vehicle.plate": "מספר רישוי",
+  estimate: "הערכת תיקון",
   "vehicle.vin": "מספר שלדה",
   "vehicle.drivable": "האם הרכב עדיין נוסע",
   "vehicle.damage_report": "דוח נזקים",

@@ -63,14 +63,14 @@ def expected(purpose: str) -> frozenset[str]:
     return catalogue.expected(purpose)
 
 
-def explain_risk(item: str) -> str:
+def explain_risk(item: str, purpose: str = "car_claim", lang: str = "en") -> str:
     """P5 Inspector: why an item is risky, shown to Dana. The LLM may rephrase it; it never decides.
 
     The LLM sees the item name and purpose only, never a vault value; scripted text on any doubt (llm.py).
     """
     from . import llm
 
-    return llm.explain_risk(item).text
+    return llm.explain_risk(item, purpose, lang).text
 
 
 def write_note(allowed_fields: dict, note: str) -> str:

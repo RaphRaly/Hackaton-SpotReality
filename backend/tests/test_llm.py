@@ -268,3 +268,16 @@ def test_gateway_step_7_says_which_path_explained_the_risk(gemini):
     step7 = [e["payload"] for e in gw.bus.history if e["type"] == "step.decided" and e["payload"]["step"] == 7][0]
     proposal = [e["payload"] for e in gw.bus.history if e["type"] == "inspector.proposal"][0]
     assert step7["reason"] == "proposed address.city to Dana (LLM)" and proposal["why"] == gemini.content
+
+
+def test_explain_risk_speaks_of_the_purpose_and_in_dana_language(monkeypatch):
+    seen = {}
+
+    def fake(role, system, user, fallback, check):
+        seen.update(system=system, user=json.loads(user))
+        return llm.LlmAnswer(fallback, "fallback", "test")
+    monkeypatch.setattr(llm, "_answer", fake)
+    llm._state["risk_cache"].clear()
+    llm.explain_risk("personal.full_name", "food_delivery", "he")
+    assert seen["user"]["LANGUAGE"] == "Hebrew" and seen["user"]["PURPOSE"] != "car_claim"
+    assert "insurer" not in seen["system"]

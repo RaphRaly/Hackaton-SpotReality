@@ -74,12 +74,12 @@ export default function AgentsTalk() {
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   };
-  const reset = () => { setStopped(""); setInstruction(""); setLocalOpening(null); void act(() => post("dana", "/control/reset")); };
+  const reset = () => { setStopped(""); setInstruction(""); setLocalOpening(null); void act(() => Promise.all([post("dana", "/control/reset"), post("insurer", "/control/reset")])); };
   const choosePurpose = (id: string) => {
     if (id === purposeId || busy) return;
     const next = purposes.find(p => p.id === id);
     setPurposeId(id); setUnticked(defaultUnticked(id)); setIntent(next?.intent ?? ""); setInstruction(""); setStopped(""); setLocalOpening(null);
-    void act(() => post("dana", "/control/reset"));
+    void act(() => Promise.all([post("dana", "/control/reset"), post("insurer", "/control/reset")]));
   };
 
   return <div className="trial-shell tk" lang="he" dir="rtl">
