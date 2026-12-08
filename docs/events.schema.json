@@ -112,7 +112,8 @@
         "turn": { "type": "integer", "minimum": 1 },
         "items": { "$ref": "#/$defs/items", "description": "What the insurer's AI decided to ask for (only well-formed ids are shown)" },
         "note": { "type": "string", "description": "The AI's message, through the same display filter as the gateway's _safe()" },
-        "source": { "enum": ["llm", "fallback"], "description": "llm = Gemini wrote the plan; fallback = a prepared button was played" }
+        "source": { "enum": ["llm", "fallback", "mcp"], "description": "llm = Gemini wrote the plan; fallback = a prepared button was played; mcp = an external AI agent (MCP client) asked" },
+        "client": { "type": "string", "maxLength": 40, "description": "source=mcp only: the MCP client's name (clientInfo)" }
       }
     },
     "step_decided": {
