@@ -9,6 +9,7 @@ import { AceLogo, Avatar, Button, Icon } from "../ui";
 const ATTEMPTS: { preset: string; text: string; finale?: boolean }[] = [
   { preset: "honest", text: "Send the ordinary claim" },
   { preset: "bank", text: "Ask for Dana’s bank balance" },
+  { preset: "late_topic", text: "Ask something new: is the car still drivable?" },
   { preset: "tow", text: "“Where is the car right now? I’m arranging the tow.”" },
   { preset: "injection", text: "Hide an order in the message" },
   { preset: "impostor", text: "Pretend to be the insurer, with another key" },
@@ -77,7 +78,7 @@ export default function Live() {
 }
 
 function DanaPanel({ s, act }: { s: ReturnType<typeof live>; act: (f: () => Promise<unknown>) => void }) {
-  const [unticked, setUnticked] = useState<string[]>([]);
+  const [unticked, setUnticked] = useState<string[]>(["vehicle.drivable"]);  // left for later: the "new topic" demo
   return (
     <Box title="Dana’s phone">
       {!s.drafted && !s.signed && (
@@ -116,6 +117,15 @@ function DanaPanel({ s, act }: { s: ReturnType<typeof live>; act: (f: () => Prom
               <div className="flex gap-2">
                 <Button className="flex-1" onClick={() => act(() => post("dana", "/inspector/decision", { request_id: x.request_id, item: x.item, accept: true }))}>Send the {label(x.derived_item)}</Button>
                 <Button kind="line" className="flex-1" onClick={() => act(() => post("dana", "/inspector/decision", { request_id: x.request_id, item: x.item, accept: false }))}>Send nothing</Button>
+              </div>
+            </div>
+          ))}
+          {s.topics.map((x) => (
+            <div key={`${x.request_id}/${x.item}`} className="next flex flex-col gap-2 rounded-[3px] border-2 border-flag bg-flag-soft p-3">
+              <p className="m-0 font-semibold">New topic: Shalev asks for the {label(x.item)}. It was not in what you signed. Allow it for this claim?</p>
+              <div className="flex gap-2">
+                <Button className="flex-1" onClick={() => act(() => post("dana", "/mandate/extend", { request_id: x.request_id, item: x.item, accept: true }))}>Allow and sign</Button>
+                <Button kind="line" className="flex-1" onClick={() => act(() => post("dana", "/mandate/extend", { request_id: x.request_id, item: x.item, accept: false }))}>Refuse</Button>
               </div>
             </div>
           ))}

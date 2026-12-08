@@ -23,6 +23,9 @@
         "guard.alert",
         "inspector.proposal",
         "inspector.resolved",
+        "topic.proposal",
+        "topic.resolved",
+        "mandate.extended",
         "llm.context",
         "sandbox.result",
         "answer.sent",
@@ -43,6 +46,9 @@
     { "if": { "properties": { "type": { "const": "guard.alert" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/guard_alert" } } } },
     { "if": { "properties": { "type": { "const": "inspector.proposal" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/inspector_proposal" } } } },
     { "if": { "properties": { "type": { "const": "inspector.resolved" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/inspector_resolved" } } } },
+    { "if": { "properties": { "type": { "const": "topic.proposal" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/topic_proposal" } } } },
+    { "if": { "properties": { "type": { "const": "topic.resolved" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/inspector_resolved" } } } },
+    { "if": { "properties": { "type": { "const": "mandate.extended" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/mandate_extended" } } } },
     { "if": { "properties": { "type": { "const": "llm.context" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/llm_context" } } } },
     { "if": { "properties": { "type": { "const": "sandbox.result" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/sandbox_result" } } } },
     { "if": { "properties": { "type": { "const": "answer.sent" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/answer" } } } },
@@ -131,6 +137,32 @@
         "item": { "$ref": "#/$defs/item" },
         "derived_item": { "$ref": "#/$defs/item" },
         "why": { "type": "string", "description": "The risk, explained to Dana" }
+      }
+    },
+    "topic_proposal": {
+      "type": "object",
+      "required": ["request_id", "item", "why"],
+      "additionalProperties": false,
+      "properties": {
+        "request_id": { "type": "string" },
+        "item": { "$ref": "#/$defs/item" },
+        "why": { "type": "string" }
+      }
+    },
+    "mandate_extended": {
+      "type": "object",
+      "required": ["mandate_id", "previous_mandate_id", "item", "recipient", "purpose", "items", "reserved_for_expert", "expires_at", "budget"],
+      "additionalProperties": false,
+      "properties": {
+        "mandate_id": { "type": "string" },
+        "previous_mandate_id": { "type": "string" },
+        "item": { "$ref": "#/$defs/item" },
+        "recipient": { "type": "string" },
+        "purpose": { "type": "string" },
+        "items": { "type": "array", "items": { "$ref": "#/$defs/item" } },
+        "reserved_for_expert": { "type": "array", "items": { "$ref": "#/$defs/item" } },
+        "expires_at": { "type": "number" },
+        "budget": { "type": "integer" }
       }
     },
     "inspector_resolved": {
