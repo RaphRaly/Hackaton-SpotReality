@@ -11,13 +11,14 @@ from . import catalogue, identity, llm, mandate
 from .events import EventBus
 from .gateway import Gateway
 
-FieldId = Literal["vehicle.plate", "vehicle.vin", "vehicle.damage_report", "vehicle.crash_location", "bank.balance"]
-Value = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
+# Every catalogue item can be entered in the local form; the sign() call below still refuses the NEVER ones.
+FieldId = Literal[tuple(catalogue.ITEMS)]  # type: ignore[valid-type]
+Value = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)] | int | float | bool
 
 
 class TrialIn(BaseModel):
-    values: dict[FieldId, Value] = Field(min_length=1, max_length=5)
-    allow: list[FieldId] = Field(max_length=5)
+    values: dict[FieldId, Value] = Field(min_length=1, max_length=len(catalogue.ITEMS))
+    allow: list[FieldId] = Field(max_length=len(catalogue.ITEMS))
 
 
 router = APIRouter()

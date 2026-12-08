@@ -15,6 +15,26 @@ export const ITEM_LABEL: Record<string, string> = {
   "driver.birth_date": "Date of birth",
   "driver.age_over_24": "Driver over 24",
 };
+// The same items in Hebrew, for the RTL assistant.
+export const ITEM_LABEL_HE: Record<string, string> = {
+  "vehicle.plate": "מספר רישוי",
+  "vehicle.vin": "מספר שלדה",
+  "vehicle.drivable": "האם הרכב עדיין נוסע",
+  "vehicle.damage_report": "דוח נזקים",
+  "vehicle.crash_location": "מיקום התאונה",
+  "vehicle.odometer": "קילומטראז׳",
+  "vehicle.service_history": "היסטוריית טיפולים",
+  "vehicle.location_history": "היסטוריית מיקומים",
+  "health.er_report": "דוח חדר מיון",
+  "bank.balance": "יתרת חשבון בנק",
+  "address.full": "כתובת מלאה",
+  "address.city": "עיר מגורים",
+  "driver.birth_date": "תאריך לידה",
+  "driver.age_over_24": "נהגת מעל גיל 24",
+};
+export const labelHe = (item: string) => ITEM_LABEL_HE[item] ?? item;
+export const labelsHe = (items: string[]) => items.map(labelHe).join(", ");
+
 export const label = (item: string) => ITEM_LABEL[item] ?? item;
 export const labels = (items: string[]) => items.map(label).join(", ");
 
