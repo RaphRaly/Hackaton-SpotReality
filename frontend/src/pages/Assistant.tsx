@@ -106,6 +106,7 @@ export default function Assistant() {
         </form>
         <div className="trial-tools"><button onClick={() => navigate("vault")}><Icon name="plus" size={15}/> מלאו את הכספת</button></div>
         <a className="trial-talk-card" href="#talk"><TalkIcon /><span><strong>צפו בשני סוכני AI מדברים</strong><small>ה-AI של דנה מול ה-AI של חברת הביטוח, והשער ACE מחליט מה יוצא</small></span><span aria-hidden="true">←</span></a>
+        <a className="trial-talk-card" href="/tasks.html" target="_blank" rel="noopener"><TalkIcon /><span><strong>משימות של הסוכן שלי</strong><small>ה-AI האישי שלך מבקש נתונים לאתר אמיתי, ואת מחליטה מה לשתף</small></span><span aria-hidden="true">←</span></a>
         <p className="trial-hint" id="samples-label">נסו שאלה <span aria-hidden="true">↖</span></p>
         <div className="trial-chips" role="group" aria-labelledby="samples-label">
           {SAMPLE_QUESTIONS.map(q => <button key={q} className={q === question ? "on" : undefined} onClick={() => setQuestion(q)}>{q}</button>)}

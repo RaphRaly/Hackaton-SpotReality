@@ -106,13 +106,17 @@ def _write_once(path: Path, data: bytes, mode: int) -> None:
     """Create `path` atomically with `mode`; if another process created it first, keep theirs."""
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-")
     try:
-        os.fchmod(fd, mode)
+        if hasattr(os, "fchmod"):  # not available on Windows before Python 3.13
+            os.fchmod(fd, mode)
         os.write(fd, data)
         os.close(fd)
+        fd = -1
         os.link(tmp, path)
     except FileExistsError:
         pass
     finally:
+        if fd != -1:
+            os.close(fd)
         os.unlink(tmp)
 
 

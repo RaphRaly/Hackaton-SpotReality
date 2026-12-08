@@ -203,3 +203,60 @@ def a2a_request(request: dict) -> dict:
         answer, "dana",
         audience=sender if isinstance(sender, str) and identity.NAME.match(sender) else "unknown",
         in_reply_to=nonce if isinstance(nonce, str) and identity.NONCE.match(nonce) else None)
+
+
+# --- Everyday tasks: Dana's own AI (Gemini, Claude...) behind the gateway. See tasks.py. ---------------
+
+from .tasks import TaskError, book  # noqa: E402
+
+
+class TaskIn(BaseModel):
+    purpose: str
+    site_url: str = ""
+
+
+class FieldsIn(BaseModel):
+    fields: list[str]
+
+
+class TaskDecisionIn(BaseModel):
+    accept: bool = True
+    approve: list[str] = []
+
+
+def _task_call(f):
+    try:
+        return f()
+    except TaskError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/agent/tasks")
+def agent_start_task(body: TaskIn) -> dict:
+    return _task_call(lambda: book.start(body.purpose, body.site_url).public())
+
+
+@app.post("/agent/tasks/{task_id}/fields")
+def agent_report_fields(task_id: str, body: FieldsIn) -> dict:
+    return _task_call(lambda: book.report_fields(task_id, body.fields).public())
+
+
+@app.get("/agent/tasks/{task_id}/data")
+def agent_task_data(task_id: str) -> dict:
+    return _task_call(lambda: book.release(task_id))
+
+
+@app.get("/api/tasks")
+def dana_tasks() -> dict:
+    return {"tasks": book.all(), "leaks": book.leaks}
+
+
+@app.post("/api/tasks/{task_id}/decision")
+def dana_task_decision(task_id: str, body: TaskDecisionIn) -> dict:
+    return _task_call(lambda: book.decide(task_id, body.approve, body.accept).public())
+
+
+@app.post("/api/tasks/reset")
+def dana_tasks_reset() -> dict:
+    book.reset()
+    return {"ok": True}
