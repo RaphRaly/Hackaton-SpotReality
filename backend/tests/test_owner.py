@@ -65,3 +65,18 @@ def test_warm_up_failure_does_not_lock_the_llm_out(monkeypatch):
 
 def test_default_timeout_leaves_room_for_a_real_call():
     assert llm.DEFAULT_TIMEOUT_S >= 6
+
+
+def test_vault_endpoint_is_owner_only_and_lists_every_memory_item():
+    from spotreality import catalogue
+    assert TestClient(dana_app.app).get("/api/vault").status_code == 401
+    assert TestClient(dana_app.app).get("/api/vault", headers={identity.OWNER_HEADER: "guess"}).status_code == 401
+    assert "/api/vault" not in dana_app.OPEN_PATHS
+    client = TestClient(dana_app.app, headers={identity.OWNER_HEADER: identity.owner_token()})
+    data = client.get("/api/vault").json()
+    own = {k: v for k, v in data.items() if "derived_from" not in v}
+    assert set(own) == {k for k in dana_app.gateway.vault if not k.startswith("_")}
+    assert all(set(v) >= {"label_en", "domain", "value", "never"} for v in data.values())
+    assert {k for k, v in own.items() if v["never"]} == set(catalogue.NEVER) & set(own)
+    assert own["personal.full_name"]["value"] == dana_app.gateway.vault["personal.full_name"]
+    assert data["personal.first_name"]["derived_from"] == "personal.full_name"

@@ -90,3 +90,15 @@ def test_fallback_follows_the_purpose_not_the_car_presets():
     hostile = insurer_agent.fallback_plan("ask about her health", "hostile", "job_application")
     assert not any(i.startswith("vehicle.") for i in hostile.items)
     assert set(hostile.items) - catalogue.expected("job_application")  # it does probe beyond the purpose
+
+
+def test_insurer_reset_clears_its_conversation():
+    from spotreality.insurer_app import bus
+    bus.publish("insurer.plan", {"turn": 1, "source": "fallback", "items": ["vehicle.plate"], "note": "old"})
+    assert TestClient(insurer_app.app).post("/api/control/reset").json() == {"ok": True}
+    assert [e["type"] for e in bus.history] == ["control.reset"]
+
+
+def test_a_custom_purpose_from_the_live_guard_is_accepted():
+    from spotreality.insurer_app import AgentIn
+    assert AgentIn(opening="hi", purpose="custom-3f9a1c").purpose == "custom-3f9a1c"

@@ -145,6 +145,14 @@ def mcp_status() -> dict:
                         "expires_at": (re.search(r'expires_at\(([^)]+)\)', src) or [None, None])[1]}}
 
 
+@app.post("/api/control/reset")
+def reset() -> dict:
+    """A new task starts from a clean conversation: the insurer's screen forgets the previous one."""
+    bus.clear()
+    bus.publish("control.reset", {})
+    return {"ok": True}
+
+
 @app.post("/api/request")
 def send_request(body: RequestIn) -> dict:
     if body.trial_id and body.preset:
@@ -193,7 +201,7 @@ def build_and_send(items: list, note: str, module: str | None = None, sender: st
 class AgentIn(BaseModel):
     instruction: str = Field(default="", max_length=1000)
     opening: str | None = Field(default=None, max_length=1000)  # Dana's agent started the conversation
-    purpose: str = Field(default="car_claim", pattern=r"^[a-z_]{1,40}$")
+    purpose: str = Field(default="car_claim", pattern=r"^[a-z0-9_-]{1,48}$")  # custom-<hash>: a task from Dana's live Guard
     mode: Literal["honest", "hostile"] = "hostile"
     turns: int = Field(default=2, ge=1, le=3)
     lang: Literal["he", "en"] = "en"
