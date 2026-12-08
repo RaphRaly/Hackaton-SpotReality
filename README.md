@@ -14,19 +14,20 @@
 1. [The challenge](#the-challenge)
 2. [Our approach](#our-approach)
 3. [How it works](#how-it-works)
-4. [Forms: the same rules for any form](#forms-the-same-rules-for-any-form)
-5. [What happens when the insurer cheats](#what-happens-when-the-insurer-cheats)
-6. [The sandbox: the code comes to the data](#the-sandbox-the-code-comes-to-the-data)
-7. [The demo](#the-demo)
-8. [What we deliberately do not do](#what-we-deliberately-do-not-do)
-9. [Tech stack](#tech-stack)
-10. [Repository layout](#repository-layout)
-11. [Roadmap](#roadmap)
-12. [Team roles](#team-roles)
-13. [Working rules](#working-rules)
-14. [Vocabulary](#vocabulary)
-15. [For AI coding assistants](#for-ai-coding-assistants)
-16. [Documents](#documents)
+4. [Tasks: Dana's own AI does real things](#tasks-danas-own-ai-does-real-things)
+5. [Forms: the same rules for any form](#forms-the-same-rules-for-any-form)
+6. [What happens when the insurer cheats](#what-happens-when-the-insurer-cheats)
+7. [The sandbox: the code comes to the data](#the-sandbox-the-code-comes-to-the-data)
+8. [The demo](#the-demo)
+9. [What we deliberately do not do](#what-we-deliberately-do-not-do)
+10. [Tech stack](#tech-stack)
+11. [Repository layout](#repository-layout)
+12. [Roadmap](#roadmap)
+13. [Team roles](#team-roles)
+14. [Working rules](#working-rules)
+15. [Vocabulary](#vocabulary)
+16. [For AI coding assistants](#for-ai-coding-assistants)
+17. [Documents](#documents)
 
 ---
 
@@ -134,7 +135,7 @@ request: { sender signature, mandate, items: ["vehicle.damage_report"], note: "W
  3. mandate revoked or expired?                               yes → refuse
  4. request budget exhausted?                                 yes → refuse
  5. item in the mandate? (OPA policy)
-      no, and not expected for this purpose (Guard)            → refuse + alert, Dana is not asked
+      no, and not expected for this purpose (Guard)            → held + alert, Dana decides (never items: refused)
       no, but expected for this purpose                        → ask Dana; yes = signed extension
  6. read the vault, build a typed JSON answer, field by field, WITHOUT any LLM
  7. Inspector: superfluous or inferable data?                 yes → one message to Dana: why, and a derived item instead
@@ -145,6 +146,12 @@ request: { sender signature, mandate, items: ["vehicle.damage_report"], note: "W
 ```
 
 Any error at any step refuses the request (**fail closed**), including when the policy engine or the revocation list is unreachable.
+
+---
+
+## Tasks: Dana's own AI does real things
+
+Dana connects her own AI (Claude, Gemini...) to ACE through MCP (`ace-agent-mcp`) and asks it, for example, *"order me a family pizza with olives"*. The AI never holds her details. The Guard guesses what such a task normally needs (reviewed templates, or an AI proposal checked by code), the gateway reads the real page itself and compares, Dana decides field by field on her screen, her yes becomes a **Biscuit mandate for that site only** (15 minutes, 3 reads), and each release goes through the agent's signature, the Biscuit, **OPA** (`policy/tasks.rego`) and the leak scan. Payment and secrets never go through the AI. Details: [`docs/tasks.md`](docs/tasks.md).
 
 ---
 
@@ -375,6 +382,7 @@ These invariants must never be broken:
 | File | Content | Language |
 |---|---|---|
 | [`docs/team/`](docs/team/) | The team's Guard + Inspector design and the 9 final architecture decisions | Hebrew |
+| [`docs/tasks.md`](docs/tasks.md) | Tasks: Dana's own AI through MCP, the Guard for any request, per-site Biscuit mandate, OPA release, how to connect Claude or Gemini | English |
 | [`docs/forms.md`](docs/forms.md) | Forms V1: Dana's AI fills a form with only what it should; verifiers, gate rules, how to try to break it | English |
 | [`docs/04-plan-de-route.md`](docs/04-plan-de-route.md) | The plan: scope, risk tests, slices, hour-by-hour schedule | French |
 | [`docs/05-presentation.md`](docs/05-presentation.md) | Official format and scoring, the 10 slides, the 1:30 demo, answers to the 6 jury questions | French |

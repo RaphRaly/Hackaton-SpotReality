@@ -3,14 +3,14 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Button, Icon } from "../ui";
 
-type Verdict = "ok" | "ask" | "alert" | "block" | "manual";
+export type Verdict = "ok" | "ask" | "alert" | "block" | "manual";
 interface Opinion { verifier: string; verdict: string; reason: string }
 interface Alt { kind: string; label: string; preview: string }
-interface Row {
+export interface Row {
   id: string; label: string; kind: string | null; kind_label: string; level: string; hidden: boolean;
   verdict: Verdict; opinions: Opinion[]; preview: string; alternatives: Alt[]; default: "send" | "withhold";
 }
-interface Analysis {
+export interface Analysis {
   sid: string; risk: "low" | "medium" | "high"; recommendation: "fill" | "review" | "stop"; reasons: string[]; ai: string;
   form: { title: string; organization: string; source: string; declared_purpose: string; fields: number };
   purpose: { key: string; label: string; chosen_by: string }; fields: Row[];
@@ -20,7 +20,7 @@ interface Result {
   payload?: { fields: Record<string, string> }; receipt?: { payload_sha256: string; auth: { kid: string; sig: string } };
   pdf_base64?: string; audit_ok: boolean;
 }
-type Decision = { action: "send" | "withhold" | "alt" | "manual"; alt?: string; text?: string };
+export type Decision = { action: "send" | "withhold" | "alt" | "manual"; alt?: string; text?: string };
 type Source = { sample: string } | { html: string } | { form: unknown } | { pdf_base64: string };
 
 async function call<T>(path: string, body?: unknown): Promise<T> {
@@ -46,7 +46,7 @@ const VERIFIER: Record<string, string> = {
   purpose: "Purpose check", sensitivity: "Sensitivity check", integrity: "Trick check",
   ai_second_opinion: "AI second opinion", profile: "Your profile",
 };
-const RISK = {
+export const RISK = {
   low: { title: "This form looks normal", cls: "border-pass bg-pass-soft text-pass-ink" },
   medium: { title: "Some questions need you", cls: "border-flag bg-flag-soft text-flag-ink" },
   high: { title: "We recommend stopping", cls: "border-stamp bg-stamp-soft text-stamp-ink" },
@@ -152,7 +152,7 @@ export default function Forms() {
   );
 }
 
-function willSend(r: Row, d?: Decision) {
+export function willSend(r: Row, d?: Decision) {
   if (!d || r.verdict === "block" || d.action === "withhold") return false;
   if (d.action === "manual") return !!d.text?.trim();
   if (r.verdict === "manual") return false;
@@ -212,8 +212,9 @@ function Picker({ samples, busy, onPick }: { samples: { id: string; title: strin
   );
 }
 
-function FieldRow({ row, d, set }: { row: Row; d?: Decision; set: (d: Decision) => void }) {
-  const v = VERDICT[row.verdict];
+export function FieldRow({ row, d, set }: { row: Row; d?: Decision; set: (d: Decision) => void }) {
+  const v = row.kind === null && row.verdict === "manual" && !row.hidden
+    ? { word: "Not personal data", icon: "pencil", cls: "border-mute text-ink bg-white" } : VERDICT[row.verdict];
   const action = d?.action ?? row.default;
   const locked = row.verdict === "block";
   const notes = row.opinions.filter((o) => o.verdict !== "ok");

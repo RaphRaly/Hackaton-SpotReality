@@ -48,9 +48,9 @@ test_expected_but_not_in_mandate_asks_dana if {
 	decide("vehicle.vin", "insurer") == {"verdict": "ask", "reason": "expected for this purpose: waiting for Dana", "alert": false}
 }
 
-test_birth_date_refused_when_its_derived_form_is_not_in_mandate if {
-	# driver.birth_date is not expected and driver.age_over_24 is not in the mandate: refused with an alert
-	decide("driver.birth_date", "insurer") == {"verdict": "refuse", "reason": "not expected for a car insurance claim", "alert": true}
+test_birth_date_asks_dana_when_its_derived_form_is_not_in_mandate if {
+	# driver.birth_date is not expected and driver.age_over_24 is not in the mandate: flagged, and Dana decides
+	decide("driver.birth_date", "insurer") == {"verdict": "ask", "reason": "not expected for a car insurance claim: flagged, Dana decides", "alert": true}
 }
 
 test_unexpected_item_refused_with_guard_alert if {
@@ -92,7 +92,7 @@ test_unknown_item_refused if {
 }
 
 test_unknown_purpose_label_falls_back_to_its_id if {
-	gateway.decisions["vehicle.vin"].reason == "not expected for a home_claim" with input as {
+	gateway.decisions["vehicle.vin"].reason == "not expected for a home_claim: flagged, Dana decides" with input as {
 		"mandate": object.union(mandate, {"purpose": "home_claim"}),
 		"recipient_role": "insurer", "items": ["vehicle.vin"],
 	}

@@ -57,6 +57,7 @@ class Kind:
     why: str = ""  # for special and secret kinds: which rule makes it sensitive
 
 
+PAYMENT_WHY = "payment details never go through an assistant: Dana pays herself, on the payment page"
 SPECIAL_WHY = "special category: GDPR art. 9, and 'data of special sensitivity' in Israel's privacy law (amendment 13)"
 HB = r"(?<![א-ת])"  # Hebrew word start
 HE = r"(?![א-ת])"   # Hebrew word end
@@ -97,9 +98,10 @@ KINDS: dict[str, Kind] = {
     # money
     "iban": Kind("Bank account (IBAN)", "high", (r"\biban\b", r"\bbank account\b", r"\baccount (number|no)\b", r"\brib\b",
                                                 r"\bbank details\b", r"\bcoordonnees bancaires\b", "חשבון בנק", "מספר חשבון", "סניף")),
-    "card_number": Kind("Card number", "high", (r"\bcard (number|no)\b", r"\bcredit card\b", r"\bdebit card\b", r"\bcc ?(number|num)\b",
-                                               r"\bcarte bancaire\b", r"\bnumero de carte\b", "כרטיס אשראי", "מספר כרטיס")),
-    "card_exp": Kind("Card expiry", "high", (r"\bexpir", r"\bexp date\b", r"\bvalid (until|thru)\b", "תוקף")),
+    "card_number": Kind("Card number", "secret", (r"\bcard (number|no)\b", r"\bcredit card\b", r"\bdebit card\b", r"\bcc ?(number|num)\b",
+                                               r"\bcarte bancaire\b", r"\bnumero de carte\b", "כרטיס אשראי", "מספר כרטיס"),
+                        PAYMENT_WHY),
+    "card_exp": Kind("Card expiry", "secret", (r"\bexpir", r"\bexp date\b", r"\bvalid (until|thru)\b", "תוקף"), PAYMENT_WHY),
     "salary": Kind("Salary", "high", (r"\bsalary\b", r"\bincome\b", r"\bwages?\b", r"\bearnings\b", r"\bsalaire\b", r"\brevenus?\b",
                                       "משכורת", "הכנסה", f"{HB}שכר{HE}")),
     "bank_balance": Kind("Bank balance / savings", "high", (r"\bbalance\b", r"\bsavings\b", r"\bsolde\b", r"\bepargne\b",
@@ -224,7 +226,6 @@ PURPOSES: dict[str, Purpose] = {
     "gym_membership": Purpose("Gym membership", NAMES | {"email", "tel"},
                               {"health": "Israeli gyms must get a health declaration before you train; 'fit to train' is enough",
                                "bday": "to check you are an adult", "age": "to check you are an adult",
-                               "card_number": "only if you pay on this page", "card_exp": "only if you pay on this page",
                                "photo": "for the member card"}),
     "doctor_appointment": Purpose("Doctor appointment", NAMES | {"email", "tel", "national_id", "bday", "sex"},
                                   {"health": "the reason for the visit; share only what this visit needs",
@@ -232,9 +233,11 @@ PURPOSES: dict[str, Purpose] = {
     "newsletter_signup": Purpose("Newsletter signup", frozenset({"email"}),
                                  {"given_name": "to greet you", "language": "to write to you in your language",
                                   "country": "to send local news"}),
-    "online_purchase": Purpose("Online purchase", NAMES | {"email", "tel", "street_address", "city", "postal_code", "country"},
-                               {"card_number": "only if you pay on this page; a payment provider is safer",
-                                "card_exp": "only if you pay on this page"}),
+    "online_purchase": Purpose("Online purchase", NAMES | {"email", "tel", "street_address", "city", "postal_code", "country"}),
+    "food_delivery": Purpose("Food delivery order", frozenset({"given_name", "tel", "street_address", "city"}),
+                             {"full_name": "some shops print it on the order; the first name is enough at the door",
+                              "family_name": "some shops print it on the order",
+                              "email": "for the receipt", "postal_code": "part of the delivery address"}),
 }
 
 # --- Parsing: JSON, HTML or PDF into one list of fields -------------------------------------------------------------
@@ -689,11 +692,14 @@ class FormDesk:
 
     # analysis -----------------------------------------------------------------------------------------------------
 
-    def analyse(self, form: Form, purpose_key: str = "", use_ai: bool | None = None) -> dict:
-        purpose_key = purpose_key or form.declared_purpose
-        if purpose_key not in PURPOSES:
-            raise FormError(f"unknown purpose '{_safe(purpose_key[:40])}': choose one of {', '.join(PURPOSES)}")
-        purpose = PURPOSES[purpose_key]
+    def analyse(self, form: Form, purpose_key: "str | Purpose" = "", use_ai: bool | None = None) -> dict:
+        if isinstance(purpose_key, Purpose):  # a purpose the Guard built for one task (tasks.py)
+            purpose, purpose_key = purpose_key, "task"
+        else:
+            purpose_key = purpose_key or form.declared_purpose
+            if purpose_key not in PURPOSES:
+                raise FormError(f"unknown purpose '{_safe(purpose_key[:40])}': choose one of {', '.join(PURPOSES)}")
+            purpose = PURPOSES[purpose_key]
         org_key = norm(form.organization)
         history = self.refused.get(org_key, set())
         form_hit = injection(" ".join((form.title, form.description)))
@@ -755,7 +761,8 @@ class FormDesk:
                      "declared_purpose": form.declared_purpose if form.declared_purpose in PURPOSES else "",
                      "fields": len(form.fields)},
             "purpose": {"key": purpose_key, "label": purpose.label,
-                        "chosen_by": "you" if purpose_key != form.declared_purpose else "the form (check it)"},
+                        "chosen_by": ("the Guard, from your own request" if purpose_key == "task"
+                                      else "you" if purpose_key != form.declared_purpose else "the form (check it)")},
             "fields": rows, "counts": counts, "risk": risk, "recommendation": recommendation, "reasons": reasons,
             "ai": ai_note,
         }
@@ -796,21 +803,10 @@ class FormDesk:
             raise
         return result
 
-    def _decide(self, s: Session, decisions: dict, stop: bool) -> dict:
-        rows = {r["id"]: r for r in s.analysis["fields"]}
-        unknown = set(decisions) - set(rows)
-        if unknown:
-            raise FormError(f"decision for a field that is not in this form: {_safe(sorted(unknown)[0][:40])}")
-        org_key = norm(s.form.organization)
-        refused_kinds = set()
-        if stop:
-            s.status = "stopped"
-            # stopping refuses what was abnormal, not the whole form: a normal question may come back
-            refused_kinds = {r["kind"] for r in rows.values() if r["kind"] and r["verdict"] in ("alert", "block")}
-            self.refused.setdefault(org_key, set()).update(refused_kinds)
-            self.audit.add("form.stopped", sid=s.sid, organization=s.form.organization, refused=sorted(refused_kinds))
-            return {"status": "stopped", "sent": [], "withheld": [r["label"] for r in rows.values()],
-                    "message": "Stopped. Nothing was sent.", "audit_ok": self.audit.verify()}
+    def select(self, rows: dict, decisions: dict) -> tuple[dict, set, list, list, set, set]:
+        """Dana's decisions turned into what would go out: values from her profile, alternatives computed by code,
+        her own typed text. Raises FormError on a decision that is not offered. No egress here."""
+        refused_kinds: set[str] = set()
         out: dict[str, str] = {}
         released: set[str] = set()
         sent, withheld, manual_fields = [], [], set()
@@ -863,14 +859,39 @@ class FormDesk:
             out[fid] = value
             released.add(kind)
             sent.append({"field": row["label"], "kind": KINDS[kind].label})
-        # Egress: anything of Dana's that she did not release, found anywhere in the answer, even disguised.
+        return out, released, sent, withheld, refused_kinds, manual_fields
+
+    def egress_problem(self, form: Form, rows: dict, out: dict, released: set) -> "LeakError | None":
+        """Anything of Dana's that she did not release, found anywhere in the answer, even disguised."""
         allowed = contained(released, self.profile)
-        known = " ".join(" ".join((f.label, f.help, f.prefilled, f.name)) for f in s.form.fields) + " " + s.form.title
+        known = " ".join(" ".join((f.label, f.help, f.prefilled, f.name)) for f in form.fields) + " " + form.title
         leaks = _leak_scan(out, watched(self.profile), allowed, known)
-        if leaks:
-            where = sorted({rows[fid]["label"] for fid in out if _leak_scan({fid: out[fid]}, watched(self.profile), allowed, known)})
-            self.audit.add("form.blocked", sid=s.sid, leaked=leaks, fields=where)
-            raise LeakError([KINDS[k].label for k in leaks], where)
+        if not leaks:
+            return None
+        where = sorted({rows[fid]["label"] for fid in out if _leak_scan({fid: out[fid]}, watched(self.profile), allowed, known)})
+        return LeakError([KINDS[k].label for k in leaks], where)
+
+    def _decide(self, s: Session, decisions: dict, stop: bool) -> dict:
+        rows = {r["id"]: r for r in s.analysis["fields"]}
+        unknown = set(decisions) - set(rows)
+        if unknown:
+            raise FormError(f"decision for a field that is not in this form: {_safe(sorted(unknown)[0][:40])}")
+        org_key = norm(s.form.organization)
+        refused_kinds = set()
+        if stop:
+            s.status = "stopped"
+            # stopping refuses what was abnormal, not the whole form: a normal question may come back
+            refused_kinds = {r["kind"] for r in rows.values() if r["kind"] and r["verdict"] in ("alert", "block")}
+            self.refused.setdefault(org_key, set()).update(refused_kinds)
+            self.audit.add("form.stopped", sid=s.sid, organization=s.form.organization, refused=sorted(refused_kinds))
+            return {"status": "stopped", "sent": [], "withheld": [r["label"] for r in rows.values()],
+                    "message": "Stopped. Nothing was sent.", "audit_ok": self.audit.verify()}
+        out, released, sent, withheld, refused_kinds, manual_fields = self.select(rows, decisions)
+        # Egress: anything of Dana's that she did not release, found anywhere in the answer, even disguised.
+        leak = self.egress_problem(s.form, rows, out, released)
+        if leak:
+            self.audit.add("form.blocked", sid=s.sid, leaked=leak.kinds, fields=leak.fields)
+            raise leak
         if not out:
             s.status = "stopped"
             self.audit.add("form.stopped", sid=s.sid, organization=s.form.organization, refused=sorted(refused_kinds))

@@ -5,6 +5,7 @@ import Home from "./pages/Home";
 import Inbox from "./pages/Inbox";
 import Case from "./pages/Case";
 import Forms from "./pages/Forms";
+import Tasks from "./pages/Tasks";
 import Live from "./pages/Live";
 import Profile from "./pages/Profile";
 import Scenario from "./pages/Scenario";
@@ -15,6 +16,7 @@ import { AceHeaderLogo, AceLogo, Icon } from "./ui";
 const NAV = [
   { page: "home", href: "#home", label: "Home", icon: "home" },
   { page: "live", href: "#live", label: "Live", icon: "shield" },
+  { page: "tasks", href: "#tasks", label: "Tasks", icon: "spark" },
   { page: "forms", href: "#forms", label: "Forms", icon: "pencil" },
   { page: "inbox", href: "#inbox", label: "Conversations", icon: "chat" },
   { page: "profile", href: "#profile", label: "Profile", icon: "user" },
@@ -81,6 +83,7 @@ function Shell() {
       <main className="px-4 pt-6 sm:px-6 md:pt-10">
         {route.page === "lab" && <Live />}
         {route.page === "forms" && <Forms />}
+        {route.page === "tasks" && <Tasks />}
         {route.page === "inbox" && <Inbox id={route.id} />}
         {route.page === "scenario" && <Scenario id={route.id ?? "accident"} />}
         {route.page === "profile" && <Profile />}
@@ -93,10 +96,10 @@ function Shell() {
         <span className="text-sm sm:ml-auto">Demo data. All names and values are fictional.</span>
       </footer>
 
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
         {NAV.map((n) => (
           <a key={n.page} href={n.href} aria-current={active === n.page ? "page" : undefined} className={`flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs font-semibold ${active === n.page ? "text-pen" : "text-mute"}`}>
-            <Icon name={n.icon} size={24} />{n.label}
+            <Icon name={n.icon} size={24} /><span className="max-w-full truncate px-0.5">{n.label}</span>
           </a>
         ))}
       </nav>

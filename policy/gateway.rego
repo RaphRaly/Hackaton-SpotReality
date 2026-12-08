@@ -52,6 +52,8 @@ decision(item) := refuse("mandate revoked by Dana", false) if {
 } else := refuse("reserved for the expert (assessor)", false) if {
 	item in cat.reserved_for_expert
 	not input.recipient_role == "expert"
+} else := refuse("reserved for the expert, and not granted in this mandate", false) if {
+	item in cat.reserved_for_expert
 } else := {"verdict": "pass", "reason": "in the mandate", "alert": false} if {
 	not item in cat.reserved_for_expert
 	in_mandate(item)
@@ -59,4 +61,4 @@ decision(item) := refuse("mandate revoked by Dana", false) if {
 	in_mandate(cat.derivations[item])
 } else := {"verdict": "ask", "reason": "expected for this purpose: waiting for Dana", "alert": false} if {
 	item in expected
-} else := refuse(sprintf("not expected for a %s", [label]), true)
+} else := {"verdict": "ask", "reason": sprintf("not expected for a %s: flagged, Dana decides", [label]), "alert": true}

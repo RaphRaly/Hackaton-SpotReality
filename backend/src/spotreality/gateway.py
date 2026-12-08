@@ -248,8 +248,9 @@ class Gateway:
             if d.verdict == "ask":  # a new topic: hold the item, Dana may extend her mandate (mirrors the Inspector)
                 self.topics[(rid, item)] = _Topic(item, m.mandate_id)
                 m.asked.add(item)
-                self.bus.publish("topic.proposal", {"request_id": rid, "item": item,
-                                                    "why": "It is expected for this claim but was not in what Dana signed."})
+                why = ("The Guard did not expect this for this purpose. Nothing goes out unless Dana says yes." if d.alert
+                       else "It is expected for this claim but was not in what Dana signed.")
+                self.bus.publish("topic.proposal", {"request_id": rid, "item": item, "why": why})
 
         # Step 6: build the answer from the vault, field by field, without any LLM.
         fields = {item: self._value(item) for item in passed}

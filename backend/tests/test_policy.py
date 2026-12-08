@@ -47,7 +47,7 @@ def expected_verdict(m: MandateView, item: str) -> str:
         return "derive"
     if item in catalogue.expected(m.purpose):
         return "ask"
-    return "refuse"
+    return "ask"  # not expected: the Guard flags it (alert) and Dana decides; never items were refused above
 
 
 def view(items, recipient="insurer", revoked=False, purpose="car_claim") -> MandateView:

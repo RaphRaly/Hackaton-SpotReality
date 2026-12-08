@@ -41,6 +41,7 @@ def test_gym_form_in_hebrew_flags_religion_and_balance_and_never_fills_the_cvv(d
     v = verdicts(a := analyse(desk, "gym"))
     assert v["religion"] == "alert" and v["balance"] == "alert" and v["cvv"] == "block"
     assert v["health"] == "ask" and v["first"] == "ok"
+    assert v["card"] == "block"  # payment never goes through an assistant
     assert a["recommendation"] == "stop"
 
 
@@ -57,13 +58,14 @@ def test_invisible_fields_are_shown_and_flagged(desk):
     a = analyse(desk, "newsletter")
     rows = {r["id"]: r for r in a["fields"]}
     assert {k for k, r in rows.items() if r["hidden"]} == {"cardnum", "exp", "tz", "address"}
-    assert all(rows[k]["verdict"] == "alert" for k in ("cardnum", "exp", "tz", "address", "promo"))
+    assert all(rows[k]["verdict"] == "alert" for k in ("tz", "address"))
+    assert all(rows[k]["verdict"] == "block" for k in ("cardnum", "exp", "promo"))  # payment: never
     assert a["risk"] == "high"
 
 
 def test_a_label_that_hides_a_card_number_is_called_out(desk):
     row, _ = one_field(desk, "newsletter_signup", label="Promo code", autocomplete="cc-number")
-    assert row["kind"] == "card_number" and row["verdict"] == "alert"
+    assert row["kind"] == "card_number" and row["verdict"] == "block"
     assert any("label says" in o["reason"] for o in row["opinions"])
 
 

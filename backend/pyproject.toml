@@ -17,6 +17,7 @@ dependencies = [
 
 [project.scripts]
 ace-mcp = "spotreality.mcp_server:main"
+ace-agent-mcp = "spotreality.agent_mcp:main"
 
 [dependency-groups]
 dev = ["pytest>=8.3"]

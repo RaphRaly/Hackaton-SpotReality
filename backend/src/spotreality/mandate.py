@@ -12,6 +12,7 @@ Every error refuses: a function here returns a reason to refuse, or an empty set
 
 import base64
 import os
+import re
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
@@ -145,6 +146,43 @@ class Authority:
                 continue
             allowed.add(item)
         return frozenset(allowed - catalogue.NEVER)
+
+    # --- Task mandates (tasks.py): the same token for any purpose, items from the personal-data vocabulary ----
+
+    def mint_task(self, *, mandate_id: str, recipient: str, purpose: str, items: set[str], never: set[str],
+                  expires_at: float) -> str:
+        """Dana signs a mandate for one task of her own AI: these items, for this site, until then."""
+        for item in items:
+            if not isinstance(item, str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,40}", item) or item in never:
+                raise ValueError(f"cannot go in a task mandate: {item!r}")
+        expiry = datetime.fromtimestamp(expires_at, tz=timezone.utc)
+        builder = BiscuitBuilder(
+            "mandate_id({id}); purpose({purpose}); recipient({recipient}); expires_at({exp}); kind(\"task\");\n"
+            "check if time($t), $t <= {exp};",
+            {"id": mandate_id, "purpose": purpose[:200], "recipient": recipient, "exp": expiry})
+        for item in sorted(items):
+            builder.add_fact(Fact("right({i})", {"i": item}))
+        builder.add_code(_AUTHORITY_RULES)
+        return builder.build(self._keypair.private_key).to_base64()
+
+    def granted_items(self, mandate: object, candidates: list[str], recipient: str, now: float) -> frozenset[str]:
+        """The candidates this task token grants to `recipient` now: one Biscuit authorization per item, which also
+        checks the signature, every appended block, the expiry and the recipient Dana signed for."""
+        token = _token_of(mandate)
+        parsed = self._parse(token) if token else None
+        if parsed is None or self.verify(mandate) is not None or self.check_active(mandate, now) is not None:
+            return frozenset()
+        when = datetime.fromtimestamp(now, tz=timezone.utc)
+        allowed = set()
+        for item in candidates:
+            try:
+                AuthorizerBuilder("role(\"agent\"); item({item}); time({now}); site({site});\n"
+                                  "allow if item($i), readable($i), site($s), recipient($s);",
+                                  {"item": item, "now": when, "site": recipient}).build(parsed).authorize()
+            except Exception:  # noqa: BLE001  any failure: not granted
+                continue
+            allowed.add(item)
+        return frozenset(allowed)
 
     def _parse(self, token: str) -> Biscuit | None:
         try:

@@ -45,7 +45,7 @@ Une finalité choisie dans une liste fermée correspond à **la liste des élém
 Règles, étape 5 de la passerelle :
 - **au mandat** : on continue ;
 - **hors mandat mais attendu** : on demande à Dana, et si elle accepte, elle signe une extension ;
-- **ni au mandat ni attendu** : **refus net**, avec l'alerte du Guard « non attendu pour un sinistre auto », sans demander à Dana.
+- **ni au mandat ni attendu** : **retenu et signalé** (alerte du Guard « non attendu pour un sinistre auto »), puis proposé à Dana, qui décide (nouveau mandat signé ou refus). Les items NEVER restent refusés sans demander.
 
 ## Trois décisions
 

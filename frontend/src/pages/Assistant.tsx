@@ -106,6 +106,7 @@ export default function Assistant() {
         </form>
         <div className="trial-tools"><button onClick={() => navigate("vault")}><Icon name="plus" size={15}/> מלאו את הכספת</button></div>
         <a className="trial-talk-card" href="#talk"><TalkIcon /><span><strong>צפו בשני סוכני AI מדברים</strong><small>ה-AI של דנה מול ה-AI של חברת הביטוח, והשער ACE מחליט מה יוצא</small></span><span aria-hidden="true">←</span></a>
+        <a className="trial-talk-card" href="#tasks"><Icon name="spark" size={22} /><span><strong>חברו את ה-AI שלכם למשימה אמיתית</strong><small>"תזמין לי פיצה משפחתית עם זיתים": ה-AI מבקש, אתם מאשרים כל שדה, והשער משחרר רק את המינימום</small></span><span aria-hidden="true">←</span></a>
         <a className="trial-talk-card" href="#forms"><Icon name="pencil" size={22} /><span><strong>תנו ל-AI למלא טופס</strong><small>הוא ממלא רק מה שהטופס באמת צריך. כל שאלה חריגה מחכה להחלטה שלכם</small></span><span aria-hidden="true">←</span></a>
         <p className="trial-hint" id="samples-label">נסו שאלה <span aria-hidden="true">↖</span></p>
         <div className="trial-chips" role="group" aria-labelledby="samples-label">
