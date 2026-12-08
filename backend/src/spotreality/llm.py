@@ -353,7 +353,7 @@ def _json_object(text: str) -> dict:
 def _read_env_file() -> dict[str, str]:
     """backend/.env, KEY=VALUE per line. Missing or unreadable means empty."""
     try:
-        lines = ENV_FILE.read_text().splitlines()
+        lines = ENV_FILE.read_text(encoding="utf-8").splitlines()
     except OSError:
         return {}
     values = {}

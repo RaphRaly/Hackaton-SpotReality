@@ -86,7 +86,7 @@ def _env_float(name: str, default: float) -> float:
 @dataclass(frozen=True)
 class OpaPolicy:
     binary: str = field(default_factory=lambda: os.environ.get("SPOTREALITY_OPA_BIN", "opa"))
-    timeout_s: float = field(default_factory=lambda: _env_float("SPOTREALITY_OPA_TIMEOUT_S", 1.0))
+    timeout_s: float = field(default_factory=lambda: _env_float("SPOTREALITY_OPA_TIMEOUT_S", 3.0))
     policy_path: Path = POLICY_PATH
 
     def decide(self, mandate: MandateView, items: list[str]) -> dict[str, ItemDecision]:
@@ -104,13 +104,15 @@ class OpaPolicy:
             "recipient_role": mandate.recipient_role,
             "items": list(items),
         }
+        # Relative file names, run from a temp folder: on Windows OPA reads "C:\\..." in --data as a "C" prefix
+        # and would load the catalogue under data.C, i.e. with no never-shareable list (then _parse fails closed).
         with tempfile.TemporaryDirectory() as tmp:
-            data = Path(tmp) / "catalogue.json"
-            data.write_text(_data_json())
+            (Path(tmp) / "policy.rego").write_text(self.policy_path.read_text(encoding="utf-8"), encoding="utf-8")
+            (Path(tmp) / "catalogue.json").write_text(_data_json(), encoding="utf-8")
             run = subprocess.run(
                 [self.binary, "eval", "--format", "json", "--stdin-input",
-                 "--data", str(self.policy_path), "--data", str(data), QUERY],
-                input=json.dumps(request).encode(), capture_output=True, timeout=self.timeout_s, check=True,
+                 "--data", "policy.rego", "--data", "catalogue.json", QUERY],
+                input=json.dumps(request).encode(), capture_output=True, timeout=self.timeout_s, check=True, cwd=tmp,
             )
         return _parse(json.loads(run.stdout), items)
 
@@ -138,5 +140,5 @@ def _parse(output: object, items: list[str]) -> dict[str, ItemDecision]:
 
 
 if __name__ == "__main__":
-    DATA_PATH.write_text(_data_json(frozen_only=True))
+    DATA_PATH.write_text(_data_json(frozen_only=True), encoding="utf-8")
     print(f"wrote {DATA_PATH}")

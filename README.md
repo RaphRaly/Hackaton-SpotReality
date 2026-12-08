@@ -226,6 +226,15 @@ Without a key, everything works: the note writer and the Inspector use their scr
 
 Stage switch: `SPOTREALITY_LLM=scripted` forces the scripted answers even with a key. The tests never call the API (they mock `httpx`).
 
+### Running on Windows
+
+Double-click `windows\LANCER-ACE.bat`: it stops old instances, installs what is missing (`uv`, Node 20+ must be
+installed; OPA is downloaded into `backend\`), starts Dana (8001), the insurer (8002) and the screens (5173) with
+their logs in `windows\logs\`, runs `python -m spotreality.selfcheck` (servers, owner token through the screens'
+proxy, keys, a real OPA decision and its time), then opens the screens. `ARRETER-ACE.bat` stops everything,
+`VERIFIER-ACE.bat` re-runs the check, `TESTER-ACE.bat` runs the whole test suite on the machine. Any path works,
+spaces included; no admin rights. Tested on Windows 11 from an empty folder.
+
 ---
 
 ## Repository layout

@@ -25,10 +25,10 @@ def test_at_least_six_purposes_with_both_labels_and_valid_items():
 
 def test_purposes_json_is_the_single_source_of_the_policy_data():
     data = policy.policy_data()["spotreality"]["catalogue"]
-    raw = json.loads(catalogue.PURPOSES_PATH.read_text())["purposes"]
+    raw = json.loads(catalogue.PURPOSES_PATH.read_text(encoding="utf-8"))["purposes"]
     assert {p["id"]: sorted(p["expected"]) for p in raw} == {k: v["expected"] for k, v in data["purposes"].items()
                                                               if k in catalogue.FROZEN_PURPOSES}
-    assert json.loads(policy.DATA_PATH.read_text()) == policy.policy_data(frozen_only=True)
+    assert json.loads(policy.DATA_PATH.read_text(encoding="utf-8")) == policy.policy_data(frozen_only=True)
 
 
 def test_vault_and_catalogue_agree():

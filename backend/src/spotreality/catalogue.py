@@ -176,7 +176,7 @@ for _d in DERIVED.values():
 
 
 def _load_purposes() -> dict[str, Purpose]:
-    raw = json.loads(PURPOSES_PATH.read_text())["purposes"]
+    raw = json.loads(PURPOSES_PATH.read_text(encoding="utf-8"))["purposes"]
     out: dict[str, Purpose] = {}
     for p in raw:
         purpose = Purpose(p["id"], p["label_en"], p["label_he"], frozenset(p["expected"]),

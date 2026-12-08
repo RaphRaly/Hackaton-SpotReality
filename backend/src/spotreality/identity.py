@@ -70,7 +70,7 @@ def keys_dir() -> Path:
     d = Path(os.environ.get("SPOTREALITY_KEYS_DIR", Path(__file__).resolve().parents[2] / ".keys"))
     d.mkdir(mode=0o700, parents=True, exist_ok=True)
     if not (d / ".gitignore").exists():
-        (d / ".gitignore").write_text("*\n")
+        (d / ".gitignore").write_text("*\n", encoding="utf-8")
     return d
 
 
@@ -85,7 +85,7 @@ def owner_token() -> str:
     path = keys_dir() / "owner.token"
     if not path.exists():
         _write_once(path, secrets.token_urlsafe(32).encode(), 0o600)
-    return path.read_text().strip()
+    return path.read_text(encoding="utf-8").strip()
 
 
 def is_owner(presented: str | None) -> bool:
@@ -147,7 +147,7 @@ def public_key_bytes(name: str) -> bytes:
     pub = keys_dir() / f"{name}.pub"
     if not pub.exists():
         _private_key(name)
-    return _unb64(pub.read_text().strip())
+    return _unb64(pub.read_text(encoding="utf-8").strip())
 
 
 def fingerprint(raw_public_key: bytes) -> str:

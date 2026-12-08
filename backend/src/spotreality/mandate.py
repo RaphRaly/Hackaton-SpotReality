@@ -50,7 +50,7 @@ class Authority:
         if not path:
             return cls()  # demo default: a fresh key per process, lives in memory only
         try:
-            text = Path(path).read_text().strip()
+            text = Path(path).read_text(encoding="utf-8").strip()
             key = PrivateKey.from_pem(text) if text.startswith("-----BEGIN") else PrivateKey.from_bytes(bytes.fromhex(text), Algorithm.Ed25519)
             return cls(KeyPair.from_private_key(key))
         except Exception as e:  # noqa: BLE001  fail closed on any key problem
