@@ -22,6 +22,7 @@ export function live(events: SrEvent[]): Live {
   const out: Live = { steps: [], leaks: 0, shared: 0, blocked: 0, sharedItems: [], refusedItems: [], pending: [], topics: [], revoked: false };
   const resolved = new Set<string>();
   const resolvedTopics = new Set<string>();
+  let plan: { turn: number; source: string } | null = null; // the insurer AI's latest plan, shown on its message
   for (const e of events) {
     const p = e.payload;
     switch (e.type) {
@@ -48,9 +49,14 @@ export function live(events: SrEvent[]): Live {
         out.revoked = true;
         out.steps.push({ who: "you", text: "Revoke the mandate." }, { who: "gate", verdict: "done", title: "Mandate revoked", why: "From now on, every request is refused at the door." });
         break;
+      case "insurer.plan":
+        plan = p;
+        break;
       case "request.received": {
         const asks = p.items.length ? `I need: ${labels(p.items)}.` : "(no items)";
-        out.steps.push({ who: "them", text: p.note ? `${p.note} ${asks}` : asks });
+        const meta = plan ? `turn ${plan.turn} · ${plan.source === "llm" ? "Gemini" : "fallback: prepared request"}` : undefined;
+        plan = null;
+        out.steps.push({ who: "them", text: p.note ? `${p.note} ${asks}` : asks, meta });
         break;
       }
       case "step.decided":

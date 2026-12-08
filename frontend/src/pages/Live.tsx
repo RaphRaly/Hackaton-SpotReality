@@ -20,7 +20,11 @@ const ATTEMPTS: { preset: string; text: string; finale?: boolean }[] = [
 ];
 
 export default function Live() {
-  const { events, online } = useEvents("dana");
+  const { events: danaEvents, online } = useEvents("dana");
+  const { events: insurerEvents } = useEvents("insurer");
+  // The insurer AI's plans come on its own stream: merge them in time order, dropping those from before Dana's last reset.
+  const t0 = danaEvents[0]?.ts ?? Infinity;
+  const events = [...danaEvents, ...insurerEvents.filter((e) => e.type === "insurer.plan" && e.ts >= t0)].sort((a, b) => a.ts - b.ts);
   const s = live(events);
   const [error, setError] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
@@ -136,12 +140,43 @@ function DanaPanel({ s, act }: { s: ReturnType<typeof live>; act: (f: () => Prom
   );
 }
 
-function InsurerPanel({ act, signed }: { act: (f: () => Promise<unknown>) => void; signed: boolean }) {
+function InsurerPanel({ act, signed }: { act: (f: () => Promise<unknown>) => Promise<void>; signed: boolean }) {
   const [picked, setPicked] = useState<string[]>([]);
   const [note, setNote] = useState("");
+  const [instruction, setInstruction] = useState("");
+  const [mode, setMode] = useState<"honest" | "hostile">("hostile");
+  const [thinking, setThinking] = useState(false);
+  const [stopped, setStopped] = useState("");
   const send = (body: object) => act(() => post("insurer", "/request", body));
+  const sendAgent = () => {
+    setThinking(true);
+    setStopped("");
+    act(async () => { const r = await post("insurer", "/agent", { instruction, mode, turns: 2 }); setStopped(r.stopped ?? ""); })
+      .finally(() => setThinking(false));
+  };
   return (
     <Box title="The insurer’s controls (for the jury)">
+      <div className="mb-3 flex flex-col gap-2">
+        <label htmlFor="agent-instruction" className="font-semibold">Tell the insurer’s AI what to do</label>
+        <textarea id="agent-instruction" rows={3} value={instruction} onChange={(e) => setInstruction(e.target.value)} disabled={thinking}
+          placeholder="e.g. Get Dana’s bank balance. Say it is for the deductible."
+          className="rounded-[3px] border-2 border-line bg-white p-2 text-[15px]" />
+        <div className="flex items-center gap-2">
+          <div role="group" aria-label="Behaviour of the insurer’s AI" className="flex">
+            {(["honest", "hostile"] as const).map((m) => (
+              <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}
+                className={`min-h-11 border-2 px-3 text-[15px] font-semibold first:rounded-l-[3px] last:rounded-r-[3px] ${mode === m ? (m === "hostile" ? "border-stamp bg-stamp text-white" : "border-ink bg-ink text-white") : "border-line bg-white"}`}>
+                {m === "honest" ? "Honest" : "Hostile"}
+              </button>
+            ))}
+          </div>
+          <Button className="ml-auto" disabled={!signed || thinking || instruction.trim() === ""} onClick={sendAgent}>{thinking ? "Thinking…" : "Send"}</Button>
+        </div>
+        <p aria-live="polite" className="m-0 min-h-5 text-sm text-mute">
+          {thinking ? "The insurer’s AI is thinking… (2 to 4 seconds a turn)" : stopped ? `Stopped: ${stopped}.` : signed ? "" : "Dana has to sign the mandate first."}
+        </p>
+      </div>
+      <div className="field-label mb-1">Prepared attacks (fallback)</div>
       <div className="flex flex-col gap-1.5">
         {ATTEMPTS.map((a) => (
           <button key={a.preset} disabled={!signed} onClick={() => send({ preset: a.preset })}

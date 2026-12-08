@@ -31,6 +31,7 @@ export const contactById = (id: string) => CONTACTS.find((c) => c.id === id)!;
 export interface Step {
   who: "you" | "mine" | "them" | "gate";
   text?: string; // message text (gateway steps use title and why instead)
+  meta?: string; // small tag next to the sender, e.g. which AI path wrote the message (Gemini or fallback)
   verdict?: Verdict;
   title?: string; // gateway decision headline
   why?: string; // plain explanation shown under a gateway decision

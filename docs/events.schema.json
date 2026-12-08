@@ -18,6 +18,7 @@
         "mandate.signed",
         "mandate.revoked",
         "request.sent",
+        "insurer.plan",
         "request.received",
         "step.decided",
         "guard.alert",
@@ -41,6 +42,7 @@
     { "if": { "properties": { "type": { "const": "mandate.signed" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/mandate_signed" } } } },
     { "if": { "properties": { "type": { "const": "mandate.revoked" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/mandate_revoked" } } } },
     { "if": { "properties": { "type": { "const": "request.sent" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/request" } } } },
+    { "if": { "properties": { "type": { "const": "insurer.plan" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/insurer_plan" } } } },
     { "if": { "properties": { "type": { "const": "request.received" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/request" } } } },
     { "if": { "properties": { "type": { "const": "step.decided" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/step_decided" } } } },
     { "if": { "properties": { "type": { "const": "guard.alert" } } }, "then": { "properties": { "payload": { "$ref": "#/$defs/guard_alert" } } } },
@@ -100,6 +102,17 @@
         "sender": { "type": "string" },
         "items": { "$ref": "#/$defs/items" },
         "note": { "type": "string" }
+      }
+    },
+    "insurer_plan": {
+      "type": "object",
+      "required": ["turn", "items", "note", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "turn": { "type": "integer", "minimum": 1 },
+        "items": { "$ref": "#/$defs/items", "description": "What the insurer's AI decided to ask for (only well-formed ids are shown)" },
+        "note": { "type": "string", "description": "The AI's message, through the same display filter as the gateway's _safe()" },
+        "source": { "enum": ["llm", "fallback"], "description": "llm = Gemini wrote the plan; fallback = a prepared button was played" }
       }
     },
     "step_decided": {
