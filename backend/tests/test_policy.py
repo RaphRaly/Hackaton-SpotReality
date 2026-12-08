@@ -7,14 +7,12 @@ item and mandate shape the demo uses, and any OPA failure refuses every item (fa
 import json
 import shutil
 import stat
-from pathlib import Path
-
 import sys
+from pathlib import Path
 
 import pytest
 
-from spotreality import catalogue, policy
-from spotreality import identity
+from spotreality import catalogue, identity, policy
 from spotreality.events import EventBus
 from spotreality.gateway import Gateway
 from spotreality.policy import UNAVAILABLE, MandateView, OpaPolicy

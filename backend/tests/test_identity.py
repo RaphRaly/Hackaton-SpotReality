@@ -4,9 +4,8 @@ Step 1 of the gateway trusts nothing the caller says about itself: the request m
 Dana pinned for the claimed sender, for audience "dana", recently, with a nonce never seen before.
 """
 
-import time
-
 import sys
+import time
 
 import pytest
 
