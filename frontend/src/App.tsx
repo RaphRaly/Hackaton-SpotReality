@@ -31,6 +31,20 @@ function Shell() {
   const active = route.page === "scenario" || route.page === "case" ? "home" : route.page;
 
   if (route.page === "home" || route.page === "live") return <Assistant />;
+  if (route.page === "examples" || route.page === "case") return (
+    <div lang="he" dir="rtl" className="he-shell min-h-dvh pb-16">
+      <header className="sticky top-0 z-30 border-b-2 border-b-ink bg-white">
+        <div className="ace-rule" />
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+          <a href="#home" aria-label="ACE, חזרה לעוזר" className="flex items-center"><AceHeaderLogo /></a>
+          <a href="#home" className="font-semibold text-pen hover:underline">לעוזר <span aria-hidden="true">←</span></a>
+        </div>
+      </header>
+      <main className="px-4 pt-6 sm:px-6 md:pt-10">
+        {route.page === "examples" ? <Home /> : <Case n={Number(route.id) || 1} />}
+      </main>
+    </div>
+  );
 
   return (
     <div className="min-h-dvh pb-24 md:pb-10">
@@ -61,11 +75,9 @@ function Shell() {
       )}
 
       <main className="px-4 pt-6 sm:px-6 md:pt-10">
-        {route.page === "examples" && <Home />}
         {route.page === "lab" && <Live />}
         {route.page === "inbox" && <Inbox id={route.id} />}
         {route.page === "scenario" && <Scenario id={route.id ?? "accident"} />}
-        {route.page === "case" && <Case n={Number(route.id) || 1} />}
         {route.page === "profile" && <Profile />}
         {route.page === "settings" && <Settings />}
       </main>
