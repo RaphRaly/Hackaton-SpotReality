@@ -29,20 +29,24 @@ opa version >nul 2>nul || (del /q "%ROOT%\backend\opa.exe" "%ROOT%\backend\opa.p
 
 echo [3/5] Installation des dependances (rapide si deja faite)
 pushd "%ROOT%\backend"
-call uv sync --quiet || (popd & echo [!] Installation Python echouee : verifie Internet puis relance. & goto echec)
+call uv sync --quiet
+set "SYNC=%ERRORLEVEL%"
 popd
+rem A failed update is fatal only without an existing install: an open demo AI (ace-agent-mcp.exe) locks a file uv rewrites.
+if not "%SYNC%"=="0" if not exist "%ROOT%\backend\.venv\Scripts\python.exe" (echo [!] Installation Python echouee : verifie Internet puis relance. & goto echec)
+if not "%SYNC%"=="0" echo     [i] Mise a jour Python sautee (un fichier est utilise, souvent par l'IA de demo ouverte) : on garde l'installation actuelle.
 pushd "%ROOT%\frontend"
 if not exist node_modules\.bin\vite.cmd (call npm ci --no-audit --no-fund || (popd & echo [!] Installation des ecrans echouee : verifie Internet puis relance. & goto echec))
 popd
 
 echo [4/5] Demarrage (journaux dans windows\logs)
-start "ACE Dana (8001)" /min cmd /c "cd /d "%ROOT%\backend" && uv run uvicorn spotreality.dana_app:app --host 127.0.0.1 --port 8001 > "%LOGS%\dana.log" 2>&1"
-start "ACE Assureur (8002)" /min cmd /c "cd /d "%ROOT%\backend" && uv run uvicorn spotreality.insurer_app:app --host 127.0.0.1 --port 8002 > "%LOGS%\insurer.log" 2>&1"
+start "ACE Dana (8001)" /min cmd /c "cd /d "%ROOT%\backend" && uv run --no-sync uvicorn spotreality.dana_app:app --host 127.0.0.1 --port 8001 > "%LOGS%\dana.log" 2>&1"
+start "ACE Assureur (8002)" /min cmd /c "cd /d "%ROOT%\backend" && uv run --no-sync uvicorn spotreality.insurer_app:app --host 127.0.0.1 --port 8002 > "%LOGS%\insurer.log" 2>&1"
 start "ACE Ecrans (5173)" /min cmd /c "cd /d "%ROOT%\frontend" && npm run dev -- --strictPort > "%LOGS%\screens.log" 2>&1"
 
 echo [5/5] Verification de bout en bout
 pushd "%ROOT%\backend"
-call uv run --quiet python -m spotreality.selfcheck --wait 120
+call uv run --no-sync --quiet python -m spotreality.selfcheck --wait 120
 set "CHECK=%ERRORLEVEL%"
 popd
 if not "%CHECK%"=="0" goto echec

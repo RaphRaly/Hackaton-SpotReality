@@ -6,5 +6,5 @@ for %%I in ("%~dp0..") do set "ROOT=%%~fI"
 set "PATH=%ROOT%\backend;%PATH%"
 set PYTHONUTF8=1
 cd /d "%ROOT%\backend"
-call uv run --quiet python -m spotreality.selfcheck --wait 5
+call uv run --no-sync --quiet python -m spotreality.selfcheck --wait 5
 pause
