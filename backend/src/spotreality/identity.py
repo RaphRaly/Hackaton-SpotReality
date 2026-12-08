@@ -39,6 +39,8 @@ AUDIENCE = "dana"
 MAX_AGE_S = 60
 SIGNING_CONTEXT = b"spotreality/request/v1\n"
 CARD_CONTEXT = b"spotreality/agent-card/v1\n"
+RESPONSE_CONTEXT = b"spotreality/response/v1\n"  # distinct from SIGNING_CONTEXT: a response is never a request
+RESPONSE_AUTH_FIELDS = {"alg", "kid", "aud", "ts", "in_reply_to", "sig"}
 AUTH_FIELDS = {"alg", "kid", "aud", "ts", "nonce", "sig"}
 NONCE = re.compile(r"^[0-9a-f]{32}$")
 NAME = re.compile(r"^[a-z_]{1,32}$")
@@ -198,6 +200,56 @@ def sign_request(request: dict, signer: str, *, audience: str = AUDIENCE,
     sig = key.sign(_signed_bytes(body, kid, audience, ts, nonce))
     auth = {"alg": "Ed25519", "kid": kid, "aud": audience, "ts": ts, "nonce": nonce, "sig": _b64(sig)}
     return {**body, AUTH_KEY: auth}
+
+
+# --- Signed responses (mutual authentication) ------------------------------------------
+
+def _response_bytes(body: dict, kid: str, aud: str, ts: int, in_reply_to: str | None) -> bytes:
+    return RESPONSE_CONTEXT + canonical({"aud": aud, "body": body, "in_reply_to": in_reply_to, "kid": kid, "ts": ts})
+
+
+def sign_response(response: dict, signer: str, *, audience: str, in_reply_to: str | None,
+                  now: float | None = None) -> dict:
+    """Return a copy of `response` with an `auth` block signed by `signer`, bound to the request it answers
+    (`in_reply_to` = that request's nonce) and to its sender (`audience`)."""
+    key = _private_key(signer)
+    body = {k: v for k, v in response.items() if k != AUTH_KEY}
+    kid = fingerprint(_raw_public(key.public_key()))
+    ts = int(time.time() if now is None else now)
+    sig = key.sign(_response_bytes(body, kid, audience, ts, in_reply_to))
+    auth = {"alg": "Ed25519", "kid": kid, "aud": audience, "ts": ts, "in_reply_to": in_reply_to, "sig": _b64(sig)}
+    return {**body, AUTH_KEY: auth}
+
+
+def verify_response(response: dict, *, pinned: bytes, audience: str, expected_nonce: str,
+                    max_age_s: int = MAX_AGE_S, clock: Callable[[], float] = time.time) -> Check:
+    """The requester's side: accept a response only if the pinned key signed it, for `audience`, recently,
+    in reply to the request carrying `expected_nonce`. Same order as Verifier. Fail closed."""
+    try:
+        auth = response.get(AUTH_KEY)
+        if not isinstance(auth, dict) or set(auth) != RESPONSE_AUTH_FIELDS or auth["alg"] != "Ed25519":
+            return Check(False, "response is not signed")
+        kid, aud, ts, reply, sig = auth["kid"], auth["aud"], auth["ts"], auth["in_reply_to"], auth["sig"]
+        if not (isinstance(kid, str) and isinstance(aud, str) and isinstance(sig, str)
+                and isinstance(ts, int) and not isinstance(ts, bool)
+                and (reply is None or (isinstance(reply, str) and NONCE.match(reply)))):
+            return Check(False, "response signature malformed")
+        if not hmac.compare_digest(kid, fingerprint(pinned)):
+            return Check(False, "signed with another key: it does not match the pinned key")
+        body = {k: v for k, v in response.items() if k != AUTH_KEY}
+        try:
+            Ed25519PublicKey.from_public_bytes(pinned).verify(_unb64(sig), _response_bytes(body, kid, aud, ts, reply))
+        except (InvalidSignature, ValueError):
+            return Check(False, "signature does not match the pinned key: response forged or modified")
+        if aud != audience:
+            return Check(False, f"signed for audience '{aud[:40]}', not '{audience}'")
+        if abs(clock() - ts) > max_age_s:
+            return Check(False, f"timestamp outside the {max_age_s} s window: stale or from the future")
+        if reply is None or not hmac.compare_digest(reply, expected_nonce):
+            return Check(False, "response does not answer this request: replayed or misdirected")
+        return Check(True, "signature valid against the pinned key, in reply to this request")
+    except Exception:  # fail closed, never leak a stack trace into the reason
+        return Check(False, "response signature unreadable")
 
 
 @dataclass

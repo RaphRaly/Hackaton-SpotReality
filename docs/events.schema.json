@@ -220,7 +220,8 @@
         "fields": { "type": "object", "description": "item id → value, built without any LLM" },
         "note_answer": { "type": "string" },
         "withheld": { "$ref": "#/$defs/items", "description": "Items waiting for Dana or refused by her" },
-        "refused": { "$ref": "#/$defs/items", "description": "Items refused by the gateway" }
+        "refused": { "$ref": "#/$defs/items", "description": "Items refused by the gateway" },
+        "verified": { "type": "string", "description": "Insurer side: how the answer was authenticated (signed by Dana's pinned key, in reply to this request)" }
       }
     },
     "leaks_counter": {
