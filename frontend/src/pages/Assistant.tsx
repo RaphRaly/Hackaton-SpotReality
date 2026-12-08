@@ -3,6 +3,9 @@ import { post } from "../live/api";
 import { matchingItems } from "../live/matchItems";
 import { AceHeaderLogo, Icon } from "../ui";
 import token from "../assets/ace-token.webp";
+import historyIcon from "../assets/dock-history.webp";
+import assistantIcon from "../assets/dock-assistant.webp";
+import vaultIcon from "../assets/dock-vault.webp";
 import "./assistant.css";
 
 const names: Record<string, string> = {
@@ -21,7 +24,11 @@ interface Reply {
   refused: string[]; withheld: string[]; source: "gemini" | "fallback" | null;
 }
 interface Exchange { question: string; reply: Reply }
-const titles: Record<View, string> = { chat: "Assistant", vault: "Coffre", recent: "Historique" };
+const navigation = [
+  { view: "recent", title: "Historique", icon: historyIcon },
+  { view: "chat", title: "Assistant", icon: assistantIcon },
+  { view: "vault", title: "Coffre", icon: vaultIcon },
+] as const;
 
 export default function Assistant() {
   const [view, setView] = useState<View>("chat");
@@ -127,6 +134,14 @@ export default function Assistant() {
         {history.length ? <ul className="trial-list">{history.map(x => <li key={x.reply.request_id}><button onClick={() => { setCurrent(x); setReview(false); navigate("chat"); }}>{x.question} ↗</button></li>)}</ul> : <><p className="trial-intro">Tes tests apparaîtront ici après ta première question.</p><button className="trial-primary" onClick={again}>Poser une question →</button></>}
       </>}
     </main>
-    <nav className="trial-dock" aria-label="Navigation du test">{(["recent","chat","vault"] as const).map(v => <button key={v} disabled={busy} aria-current={view === v ? "page" : undefined} onClick={() => navigate(v)}><span><Icon name={v === "chat" ? "spark" : v === "recent" ? "chat" : "lock"} size={v === "chat" ? 24 : 20}/></span>{titles[v]}</button>)}</nav>
+    <nav className="trial-dock" aria-label="Navigation du test">
+      {navigation.map(item => (
+        <button key={item.view} className={item.view === "chat" ? "dock-assistant" : undefined}
+          disabled={busy} aria-current={view === item.view ? "page" : undefined} onClick={() => navigate(item.view)}>
+          <img className="dock-icon" src={item.icon} alt="" />
+          <span>{item.title}</span>
+        </button>
+      ))}
+    </nav>
   </div>;
 }

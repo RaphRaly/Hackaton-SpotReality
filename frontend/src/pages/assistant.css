@@ -15,9 +15,30 @@
 .trial-shell button { cursor:pointer; }.trial-shell button:disabled { opacity:.45; cursor:default; }
 .trial-tools,.trial-actions { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-top:16px; }
 .trial-tools { justify-content:center; }.trial-tools button,.trial-secondary { display:inline-flex; align-items:center; gap:7px; border:1px solid #d2dfdd; border-radius:12px; padding:9px 13px; font-size:.88rem; }
-.trial-dock { position:fixed; z-index:5; bottom:20px; left:50%; transform:translateX(-50%); width:min(385px,95vw); display:grid; grid-template-columns:repeat(3,1fr); border:1px solid #d2dfdd; background:#fffffff5; padding:5px; border-radius:24px; box-shadow:0 8px 32px #183f3815; }
-.trial-dock button { display:flex; align-items:center; justify-content:center; flex-direction:column; gap:3px; color:#657371; font-size:.75rem; height:55px; position:relative; }
-.trial-dock [aria-current="page"] { color:#09575c; font-weight:700; }.trial-dock button:nth-child(2) span { position:absolute; top:-21px; display:grid; place-items:center; background:#0b5d63; color:white; border:4px solid #fcfdfc; border-radius:50%; width:48px; height:48px; }.trial-dock button:nth-child(2){padding-top:24px;}
+.trial-dock {
+  position:fixed; z-index:5; left:50%; bottom:max(16px,env(safe-area-inset-bottom));
+  transform:translateX(-50%); width:min(430px,calc(100% - 24px)); height:74px;
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding:0 9px;
+  isolation:isolate;
+}
+.trial-dock::before {
+  content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+  background:url("../assets/dock-base.webp") center / 100% 100% no-repeat;
+  filter:drop-shadow(0 5px 6px #12363320);
+}
+.trial-dock button {
+  position:relative; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; padding-bottom:12px;
+  border-radius:16px; color:#435e60; font-size:.78rem; line-height:1.15; font-weight:550;
+}
+.trial-dock .dock-icon {
+  position:absolute; width:33px; height:33px; bottom:31px; object-fit:contain;
+  filter:drop-shadow(0 1px 1px #0b302f38); transition:transform 160ms ease;
+}
+.trial-dock .dock-assistant .dock-icon { width:62px; height:62px; bottom:29px; filter:drop-shadow(0 3px 3px #10353438); }
+.trial-dock [aria-current="page"] { color:#064c50; font-weight:750; }
+.trial-dock [aria-current="page"]::after { content:""; position:absolute; bottom:6px; width:16px; height:2px; background:#217a7b; border-radius:4px; }
+@media (hover:hover) { .trial-dock button:hover .dock-icon { transform:translateY(-2px); } }
+@media (prefers-reduced-motion:reduce) { .trial-dock .dock-icon { transition:none; } }
 .trial-heading,.trial-primary,.trial-secondary { display:flex; align-items:center; gap:12px; }.trial-heading>svg { color:#0b5d63; flex:none; }.trial-card { display:grid; gap:16px; padding:22px; }
 .trial-card label { display:grid; gap:6px; font-weight:600; }.trial-card select,.trial-card input:not([type="checkbox"]) { padding:10px 12px; border:1px solid #bccfcb; border-radius:10px; font:inherit; font-weight:400; min-width:0; }
 .trial-primary { width:fit-content; min-height:44px; font-weight:650; padding:10px 18px; border-radius:13px; margin-top:18px; }.trial-actions .trial-primary { margin:0; }.trial-text { padding:10px 2px; }.trial-secondary { width:fit-content; font-weight:600; }
@@ -25,4 +46,4 @@
 .trial-list button { min-height:38px; }.trial-card label.trial-choice { display:flex; gap:12px; align-items:center; }.trial-choice input { width:18px; height:18px; accent-color:#0b5d63; }
 .trial-main blockquote { margin:22px 0; padding:12px 18px; border-left:3px solid #6aa9a7; color:#345258; background:#f0f6f4; }
 .trial-answer { font-size:1.1rem; margin:0; line-height:1.55; }.trial-card dl { margin:0; }.trial-card dt { color:#46635f; font-size:.86rem; }.trial-card dd { margin:0 0 8px; font-weight:600; overflow-wrap:anywhere; }.trial-error { color:#9c2220; }
-@media (max-width:550px) { .trial-top { min-height:58px; }.trial-main.welcome { padding-bottom:100px; }.trial-dock { bottom:0; width:100%; border-radius:18px 18px 0 0; padding-bottom:max(5px,env(safe-area-inset-bottom)); }.trial-token{width:84px;height:84px;} }
+@media (max-width:550px) { .trial-top { min-height:58px; }.trial-main.welcome { padding-bottom:100px; }.trial-dock { bottom:max(8px,env(safe-area-inset-bottom)); }.trial-token{width:84px;height:84px;} }
