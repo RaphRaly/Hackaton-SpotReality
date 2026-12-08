@@ -12,14 +12,16 @@ export interface Live {
   sharedItems: string[];
   refusedItems: string[];
   pending: { request_id: string; item: string; derived_item: string; why: string }[];
+  topics: { request_id: string; item: string; why: string }[];
   drafted?: { purpose: string; expected: string[]; reserved_for_expert: string[] };
   signed?: { items: string[]; reserved_for_expert: string[]; expires_at: number };
   revoked: boolean;
 }
 
 export function live(events: SrEvent[]): Live {
-  const out: Live = { steps: [], leaks: 0, shared: 0, blocked: 0, sharedItems: [], refusedItems: [], pending: [], revoked: false };
+  const out: Live = { steps: [], leaks: 0, shared: 0, blocked: 0, sharedItems: [], refusedItems: [], pending: [], topics: [], revoked: false };
   const resolved = new Set<string>();
+  const resolvedTopics = new Set<string>();
   for (const e of events) {
     const p = e.payload;
     switch (e.type) {
@@ -29,6 +31,18 @@ export function live(events: SrEvent[]): Live {
       case "mandate.signed":
         out.signed = p;
         out.revoked = false;
+        break;
+      case "mandate.extended":
+        out.signed = { items: p.items, reserved_for_expert: p.reserved_for_expert, expires_at: p.expires_at };
+        out.steps.push({ who: "gate", verdict: "ok", title: `Dana signed a new mandate: the ${label(p.item)} is added`, why: "Same insurer, same claim, same expiry. The old token is revoked." });
+        break;
+      case "topic.proposal":
+        out.topics.push(p);
+        out.steps.push({ who: "gate", verdict: "choice", title: `New topic: the insurer asks for the ${label(p.item)}`, why: `${p.why} Dana decides.` });
+        break;
+      case "topic.resolved":
+        resolvedTopics.add(`${p.request_id}/${p.item}`);
+        if (!p.accepted) out.steps.push({ who: "gate", verdict: "done", title: `Dana declined: the ${label(p.item)} stays home`, why: "Counted as a refusal." });
         break;
       case "mandate.revoked":
         out.revoked = true;
@@ -73,6 +87,7 @@ export function live(events: SrEvent[]): Live {
     }
   }
   out.pending = out.pending.filter((x) => !resolved.has(`${x.request_id}/${x.item}`));
+  out.topics = out.topics.filter((x) => !resolvedTopics.has(`${x.request_id}/${x.item}`));
   return out;
 }
 

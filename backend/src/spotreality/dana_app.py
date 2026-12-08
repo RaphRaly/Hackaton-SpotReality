@@ -87,6 +87,7 @@ def state() -> dict:
         "leaks": gateway.leaks,
         "blocked": gateway.blocked,
         "pending": [{"request_id": r, "item": i} for (r, i) in gateway.pending],
+        "topics": [{"request_id": r, "item": i} for (r, i) in gateway.topics],
     }
 
 
@@ -120,6 +121,15 @@ def revoke() -> dict:
 def decision(body: DecisionIn) -> dict:
     try:
         return gateway.resolve(body.request_id, body.item, body.accept)
+    except MandateError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/mandate/extend")
+def extend(body: DecisionIn) -> dict:
+    """Dana's answer to a new topic mid-conversation: sign an extended mandate (accept) or decline."""
+    try:
+        return gateway.extend(body.request_id, body.item, body.accept)
     except MandateError as e:
         raise HTTPException(400, str(e))
 

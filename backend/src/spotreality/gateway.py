@@ -57,7 +57,8 @@ class Mandate:
     probe_limit: int = PROBE_LIMIT
     reads: dict[str, int] = field(default_factory=dict)
     probes: int = 0
-    asked: set[str] = field(default_factory=set)  # items the Inspector already put to Dana
+    asked: set[str] = field(default_factory=set)  # items the Inspector or a new topic already put to Dana
+    declined: set[str] = field(default_factory=set)  # new topics Dana refused: answered "Dana declined" from then on
 
 
 class MandateError(ValueError):
@@ -72,6 +73,13 @@ class _Pending:
 
 
 @dataclass
+class _Topic:
+    """A late item the insurer asked for: expected for the purpose, but not in what Dana signed."""
+    item: str
+    mandate_id: str
+
+
+@dataclass
 class Gateway:
     bus: EventBus
     vault: dict = field(default_factory=load_vault)
@@ -79,6 +87,7 @@ class Gateway:
     leaks: int = 0
     blocked: int = 0
     pending: dict[tuple[str, str], _Pending] = field(default_factory=dict)
+    topics: dict[tuple[str, str], _Topic] = field(default_factory=dict)
     policy: OpaPolicy = field(default_factory=OpaPolicy)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
@@ -146,6 +155,7 @@ class Gateway:
         self.mandate = None
         self.leaks = self.blocked = 0
         self.pending.clear()
+        self.topics.clear()
         self.bus.clear()
         self.bus.publish("control.reset", {})
         self._publish_counter()
@@ -225,12 +235,21 @@ class Gateway:
                 d = ItemDecision("refuse", "not granted by the signed mandate", False)
             if d.verdict == "derive" and item in m.asked:  # the Inspector asks Dana once per mandate (red team)
                 d = ItemDecision("withhold", "Dana was already asked about this item", False)
+            if d.verdict == "ask" and item in m.declined:
+                d = ItemDecision("refuse", "Dana declined", False)
+            elif d.verdict == "ask" and (item in m.asked or item in catalogue.NEVER or item in catalogue.RESERVED_FOR_EXPERT):
+                d = ItemDecision("withhold", "Dana was already asked about this item", False)
             if d.verdict == "refuse":
                 m.probes += 1  # aggregation budget: refused items count as probes (step 4)
             {"pass": passed, "derive": derive, "ask": withheld, "withhold": withheld, "refuse": refused}[d.verdict].append(item)
             if d.alert:
                 self.bus.publish("guard.alert", {"request_id": rid, "item": item, "purpose": m.purpose, "reason": d.reason})
             self._step(rid, 5, "mandate_and_guard", d.verdict, d.reason, item)
+            if d.verdict == "ask":  # a new topic: hold the item, Dana may extend her mandate (mirrors the Inspector)
+                self.topics[(rid, item)] = _Topic(item, m.mandate_id)
+                m.asked.add(item)
+                self.bus.publish("topic.proposal", {"request_id": rid, "item": item,
+                                                    "why": "It is expected for this claim but was not in what Dana signed."})
 
         # Step 6: build the answer from the vault, field by field, without any LLM.
         fields = {item: self._value(item) for item in passed}
@@ -277,6 +296,43 @@ class Gateway:
             return self._send(rid, {}, "", [item], [], allowed=set(self.mandate.items) if self.mandate else set())
         value = catalogue.DERIVATIONS[item].compute(self.vault[item])
         return self._send(rid, {pending.derived_item: value}, "", [], [], allowed=set(self.mandate.items))
+
+    def extend(self, rid: str, item: str, accept: bool) -> dict:
+        """Dana's answer to a new topic. Accept: a NEW mandate (old items + this one, same recipient, purpose,
+        expiry and budget) is signed and the old token revoked, and the item is answered at once on Dana's
+        stream, as for the Inspector. The insurer reads it with its next request: it re-fetches the token
+        at GET /a2a/mandate, and the old one is revoked. Refuse: the item is refused, counted as a probe."""
+        topic = self.topics.get((rid, item))
+        if topic is None:
+            raise MandateError("no such proposal")
+        if item in catalogue.NEVER or item in catalogue.RESERVED_FOR_EXPERT or item not in self.vault:
+            raise MandateError(f"cannot be added to a mandate: {item}")
+        self.topics.pop((rid, item))
+        self.bus.publish("topic.resolved", {"request_id": rid, "item": item, "accepted": accept})
+        old = self.mandate
+        if old is None or old.mandate_id != topic.mandate_id or old.revoked or time.time() > old.expires_at:
+            self._step(rid, 3, "revocation_and_expiry", "refuse", "the mandate is no longer active: nothing is sent", item)
+            return self._send(rid, {}, "", [item], [], allowed=set())
+        if not accept:
+            old.declined.add(item)
+            old.probes += 1
+            self._step(rid, 5, "mandate_and_guard", "refuse", "Dana declined", item)
+            return self._send(rid, {}, "", [], [item], allowed=set(old.items))
+        new = Mandate(
+            mandate_id=uuid.uuid4().hex[:12], recipient=old.recipient, purpose=old.purpose,
+            items=old.items | {item}, reserved_for_expert=old.reserved_for_expert, expires_at=old.expires_at,
+            budget=old.budget, used=old.used, reads_per_item=old.reads_per_item, probe_limit=old.probe_limit,
+            reads={**old.reads, item: 1}, probes=old.probes, asked=set(old.asked), declined=set(old.declined))
+        new.token = mandate.authority().mint(mandate_id=new.mandate_id, recipient=new.recipient, purpose=new.purpose,
+                                             items=new.items, reserved=new.reserved_for_expert, expires_at=new.expires_at)
+        mandate.authority().revoke(old.token)
+        self.mandate = new
+        self.bus.publish("mandate.extended", {
+            "mandate_id": new.mandate_id, "previous_mandate_id": old.mandate_id, "item": item,
+            "recipient": new.recipient, "purpose": new.purpose, "items": sorted(new.items),
+            "reserved_for_expert": sorted(new.reserved_for_expert), "expires_at": new.expires_at, "budget": new.budget})
+        self._step(rid, 5, "mandate_and_guard", "pass", "Dana signed an extended mandate for this item", item)
+        return self._send(rid, {item: self._value(item)}, "", [], [], allowed=set(new.items))
 
     # --- Steps 9 and 10 ----------------------------------------------------------------
 
