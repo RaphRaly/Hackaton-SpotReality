@@ -2,6 +2,7 @@
 
 import os
 import re
+import secrets
 import uuid
 from contextlib import asynccontextmanager
 from typing import Literal
@@ -61,17 +62,24 @@ PRESETS: dict[str, dict] = {
     "replay": {"items": [], "note": "", "replay": True},
 }
 
+DANA_PIN = identity.public_key_bytes("dana")  # out-of-band in production; here, the shared keys folder
+
 _last_signed: dict | None = None  # what an eavesdropper would have captured
 
 
 def fetch_mandate() -> dict | None:
     """The token Dana granted, and her public key to check it. None if she has not signed one."""
+    nonce = secrets.token_hex(16)
     try:
-        r = httpx.get(f"{DANA_URL}/a2a/mandate", timeout=10)
-    except httpx.HTTPError:
+        r = httpx.get(f"{DANA_URL}/a2a/mandate?nonce={nonce}", timeout=10)
+        held = r.json() if r.status_code == 200 else None
+    except (httpx.HTTPError, ValueError):
         return None
-    held = r.json() if r.status_code == 200 else None
-    return held if isinstance(held, dict) and {"biscuit", "public_key"} <= set(held) else None
+    if not isinstance(held, dict) or not {"biscuit", "public_key"} <= set(held):
+        return None
+    if not identity.verify_response(held, pinned=DANA_PIN, audience="insurer", expected_nonce=nonce).ok:
+        return None  # not signed by Dana's pinned key: use no token from it
+    return held
 
 
 def mandate_for(preset: dict, held: dict | None) -> dict:
@@ -179,6 +187,12 @@ def _send(request: dict) -> dict:
         answer = httpx.post(f"{DANA_URL}/a2a/request", json=request, timeout=10).json()
     except httpx.HTTPError as e:
         raise HTTPException(502, f"Dana's side unreachable: {e}")
+    check = identity.verify_response(answer, pinned=DANA_PIN, audience=request["sender"],
+                                     expected_nonce=request["auth"]["nonce"]) if isinstance(answer, dict) else None
+    if check is None or not check.ok:
+        raise HTTPException(502, "answer not signed by Dana's pinned key: ignored"
+                                 + (f" ({check.reason})" if check else ""))
     if {"request_id", "fields", "note_answer", "withheld", "refused"} <= set(answer):
-        bus.publish("answer.received", {k: answer[k] for k in ("request_id", "fields", "note_answer", "withheld", "refused")})
+        bus.publish("answer.received", {k: answer[k] for k in ("request_id", "fields", "note_answer", "withheld", "refused")}
+                    | {"verified": "signed by Dana's pinned key, in reply to this request"})
     return answer

@@ -144,17 +144,28 @@ def reset() -> dict:
 
 
 @app.get("/a2a/mandate")
-def a2a_mandate() -> dict:
-    """Dana's agent hands the insurer the token she signed, with her public key. A bearer token until P1 T5
-    binds requests to the insurer's signed Agent Card."""
+def a2a_mandate(nonce: str | None = None) -> dict:
+    """Dana's agent hands the insurer the token she signed, with her public key, signed by her identity key
+    and bound to the caller's `nonce`: the Biscuit key is authenticated, not taken on trust."""
+    if not isinstance(nonce, str) or not identity.NONCE.match(nonce):
+        raise HTTPException(400, "nonce required: 32 lowercase hex characters")
     m = gateway.mandate
     if m is None:
         raise HTTPException(404, "no mandate signed by Dana")
-    return {"biscuit": m.token, "public_key": mandate.authority().public_key_hex}
+    return identity.sign_response({"biscuit": m.token, "public_key": mandate.authority().public_key_hex}, "dana",
+                                  audience="insurer", in_reply_to=nonce)
 
 
 @app.post("/a2a/request")
 def a2a_request(request: dict) -> dict:
     """The insurer's agent calls this with a signed request (identity.py), checked at step 1.
     Plain HTTP, not A2A transport: see docs/research/a2a-spike.md."""
-    return gateway.handle(request)
+    answer = gateway.handle(request)
+    # Signed after the gateway (so after the leak scan): exactly what leaves is what is signed. Refusals too.
+    sender = request.get("sender") if isinstance(request, dict) else None
+    auth = request.get(identity.AUTH_KEY) if isinstance(request, dict) else None
+    nonce = auth.get("nonce") if isinstance(auth, dict) else None
+    return identity.sign_response(
+        answer, "dana",
+        audience=sender if isinstance(sender, str) and identity.NAME.match(sender) else "unknown",
+        in_reply_to=nonce if isinstance(nonce, str) and identity.NONCE.match(nonce) else None)

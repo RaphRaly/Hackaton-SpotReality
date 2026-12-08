@@ -33,10 +33,10 @@ def refusals(dana) -> list[dict]:
 
 def test_dana_hands_out_her_signed_token_and_public_key(clients):
     dana, _ = clients
-    assert dana.get("/a2a/mandate").status_code == 404  # no mandate yet
+    assert dana.get("/a2a/mandate?nonce=" + "a" * 32).status_code == 404  # no mandate yet
     dana.post("/api/mandate/sign", json={"items": ["vehicle.damage_report"]})
-    held = dana.get("/a2a/mandate").json()
-    assert set(held) == {"biscuit", "public_key"} and len(held["biscuit"]) > 100
+    held = dana.get("/a2a/mandate?nonce=" + "a" * 32).json()
+    assert set(held) == {"biscuit", "public_key", "auth"} and len(held["biscuit"]) > 100
 
 
 def test_widen_preset_really_widens_and_is_refused_at_step_2(clients):
