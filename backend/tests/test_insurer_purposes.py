@@ -73,3 +73,10 @@ def test_api_requires_instruction_or_opening():
 def test_fallback_for_other_purpose_is_harmless_when_honest():
     p = insurer_agent.fallback_plan("", "honest", purpose="food_delivery")
     assert p.source == "fallback" and p.items == ["address.city"]
+
+
+def test_the_other_side_sees_source_items_not_the_inspectors_derived_ones():
+    from spotreality import catalogue, insurer_agent
+    lines = insurer_agent._catalogue_lines()
+    assert "vehicle.damage_report:" in lines and "address.full:" in lines
+    assert not any(f"- {d}:" in lines for d in catalogue.DERIVED)

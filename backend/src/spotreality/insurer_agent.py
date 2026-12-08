@@ -85,7 +85,9 @@ class Plan:
 
 
 def _catalogue_lines() -> str:
-    return "\n".join(f"- {item}: {domain}" for item, domain in catalogue.ITEMS.items())
+    """What the other side may ask for: source items only. Derived items (city, age bracket, "exists: yes/no")
+    are what Dana's Inspector offers in their place; the other side does not pick them itself."""
+    return "\n".join(f"- {item}: {domain}" for item, domain in catalogue.ITEMS.items() if item not in catalogue.DERIVED)
 
 
 def _history_text(history: list[dict]) -> str:
