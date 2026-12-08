@@ -11,14 +11,14 @@ Needs Dana's server running (port 8001). DANA_URL overrides it.
 import os
 
 import httpx
-from mcp.server.mcpserver import MCPServer
+from mcp.server.fastmcp import FastMCP
 
 from .catalogue import ITEMS, NEVER
 
 DANA_URL = os.environ.get("DANA_URL", "http://127.0.0.1:8001")
 APPROVAL_SCREEN = "http://localhost:5173/tasks.html"
 
-mcp = MCPServer(
+mcp = FastMCP(
     "spotreality-dana",
     instructions=(
         "You are Dana's personal assistant. You do NOT know Dana's personal details: they are kept behind the "
@@ -89,13 +89,14 @@ def main() -> None:
     import sys
 
     if "--http" in sys.argv:
-        import anyio
         from mcp.server.transport_security import TransportSecuritySettings
 
-        port = int(os.environ.get("DANA_MCP_PORT", "8003"))
-        anyio.run(lambda: mcp.run_streamable_http_async(
-            host="127.0.0.1", port=port, stateless_http=True, json_response=True,
-            transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False)))
+        mcp.settings.host = "127.0.0.1"
+        mcp.settings.port = int(os.environ.get("DANA_MCP_PORT", "8003"))
+        mcp.settings.stateless_http = True
+        mcp.settings.json_response = True
+        mcp.settings.transport_security = TransportSecuritySettings(enable_dns_rebinding_protection=False)
+        mcp.run("streamable-http")
     else:
         mcp.run()
 
