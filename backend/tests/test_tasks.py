@@ -237,3 +237,12 @@ def test_insurer_unexpected_item_becomes_dana_s_call():
     # never items stay refused without asking
     assert ask(gw, ["bank.balance"], rid="t2")["fields"] == {}
     assert all(p["item"] != "bank.balance" for p in events(gw, "topic.proposal"))
+
+
+def test_a_page_without_any_form_field_is_not_taken_as_an_empty_form():
+    desk = tasks.TaskDesk()
+    t = desk.start("order a pizza", "https://shop.example/order")
+    with pytest.raises(tasks.TaskError, match="ace_report_fields"):
+        desk.report(t["task_id"], html="<html><body><div id=app></div><script src=app.js></script></body></html>")
+    assert desk.tasks[t["task_id"]].status == "reading_site"  # the AI can still report the fields itself
+    assert desk.report(t["task_id"], fields=["Name", "Phone"])["status"] == "waiting_for_dana"

@@ -226,14 +226,20 @@ class TaskDesk:
             self.tasks[t.id] = t
         self.desk.audit.add("task.started", task=t.id, site=site, guard=guess.source)
         return {"task_id": t.id, "status": t.status, "guard": t.public()["guard"],
-                "next": "Read the site and call report_site with its HTML (preferred) or every field label it asks."}
+                "next": "Call ace_read_site with the page that has the form (or ace_report_fields with every field it asks)."}
 
     def report(self, task_id: str, html: object = None, fields: object = None) -> dict:
         t = self._get(task_id)
         if t.status != "reading_site":
             raise TaskError(f"this task is {t.status}: start a new one")
         if isinstance(html, str) and html.strip():
-            form = forms.parse_html(html)
+            try:
+                form = forms.parse_html(html)
+            except forms.FormError:
+                form = None
+            if form is None or not form.fields:
+                raise TaskError("no form field found in this page (it may be built by JavaScript or need a login): "
+                                "open the page yourself and call ace_report_fields with every field it asks")
             form.organization = form.organization if form.organization != "Unknown organisation" else t.site
         elif isinstance(fields, list) and fields:
             form = forms.parse_json({"title": t.intent, "organization": t.site,
@@ -250,7 +256,7 @@ class TaskDesk:
                f"{c['block']} never, {c['manual']} only you can answer.")
         t.step("gateway", "wait", "Waiting for Dana on her screen. Nothing is released before she decides.")
         return {"task_id": t.id, "status": t.status, "risk": t.analysis["risk"], "reasons": t.analysis["reasons"],
-                "next": "Tell Dana to decide on her ACE screen (Tasks), then call get_approved_data."}
+                "next": "Tell Dana to decide on her ACE screen (Tasks), then call ace_get_approved_data (it waits for her)."}
 
     def release(self, task_id: str, site_url: str) -> dict:
         t = self._get(task_id)
@@ -299,8 +305,8 @@ class TaskDesk:
             [f for f in out if "kind" in t.plan[f]]))
         return {"status": "approved",
                 "fill": [{"field": rows[f]["label"], "name": rows[f]["name"], "value": v} for f, v in out.items()],
-                "leave_empty": sorted(set(withheld) | {r["label"] for r in rows.values()
-                                                       if r["id"] not in out and not _agent_may_fill(r)}),
+                "leave_empty": sorted((set(withheld) | {r["label"] for r in rows.values()
+                                                        if r["id"] not in out and not _agent_may_fill(r)}) - set(never_fields)),
                 "not_personal_you_choose": sorted(r["label"] for r in rows.values() if r["id"] not in out and _agent_may_fill(r)),
                 "dana_does_herself": never_fields,
                 "rules": "Fill only these fields on this site. Do not pay, do not confirm: Dana does it herself."}
