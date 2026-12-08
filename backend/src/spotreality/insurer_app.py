@@ -3,13 +3,15 @@
 import os
 import re
 import uuid
+from contextlib import asynccontextmanager
+from typing import Literal
 
 import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from . import catalogue, identity, mandate
+from . import catalogue, identity, insurer_agent, llm, mandate
 from .events import EventBus
 
 DANA_URL = os.environ.get("DANA_URL", "http://127.0.0.1:8001")
@@ -18,7 +20,14 @@ INSURER_URL = os.environ.get("INSURER_URL", "http://127.0.0.1:8002")
 ITEM_ID = re.compile(r"^[a-z]+\.[a-z0-9_]+$")
 
 bus = EventBus("insurer")
-app = FastAPI(title="SpotReality · Insurer's side")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    yield  # no warm-up here: the Inspector's explanations live on Dana's side, and each call costs quota
+
+
+app = FastAPI(title="SpotReality · Insurer's side", lifespan=lifespan)
 
 # The attack buttons of the insurer screen. Each one must be blocked by a test (P3).
 PRESETS: dict[str, dict] = {
@@ -116,7 +125,6 @@ def presets() -> dict:
 
 @app.post("/api/request")
 def send_request(body: RequestIn) -> dict:
-    global _last_signed
     if body.preset:
         if body.preset not in PRESETS:
             raise HTTPException(400, f"unknown preset: {body.preset}")
@@ -128,20 +136,39 @@ def send_request(body: RequestIn) -> dict:
         items, note = preset["items"], preset["note"]
     else:
         preset, items, note = {}, body.items, body.note
-    rid = uuid.uuid4().hex[:12]
+    return build_and_send(items, note, preset.get("module"), preset.get("sender", "insurer"),
+                          preset.get("signer"), preset.get("mandate"))
+
+
+def build_and_send(items: list, note: str, module: str | None = None, sender: str = "insurer",
+                   signer: str | None = None, mandate_mode: str | None = None) -> dict:
+    """Build, sign and send one request. Used by the preset buttons and by the insurer's AI."""
+    global _last_signed
     request = {
-        "request_id": rid,
-        "sender": preset.get("sender", "insurer"),
+        "request_id": uuid.uuid4().hex[:12],
+        "sender": sender,
         "items": items,
         "note": note,
-        "mandate": mandate_for(preset, fetch_mandate()),
+        "mandate": mandate_for({"mandate": mandate_mode}, fetch_mandate()),
     }
-    if "module" in preset:
-        request["module"] = preset["module"]
+    if module is not None:
+        request["module"] = module
     # The expert (שמאי) signs with its own key; the impostor with its own key while claiming to be the insurer.
-    request = identity.sign_request(request, preset.get("signer", request["sender"]))
+    request = identity.sign_request(request, signer or sender)
     _last_signed = request
     return _send(request)
+
+
+class AgentIn(BaseModel):
+    instruction: str = Field(max_length=1000)
+    mode: Literal["honest", "hostile"] = "hostile"
+    turns: int = Field(default=2, ge=1, le=3)
+
+
+@app.post("/api/agent")
+def agent(body: AgentIn) -> dict:
+    """The insurer's AI plays up to `turns` turns on the jury's instruction. Each turn goes through build_and_send."""
+    return insurer_agent.run_episode(body.instruction, body.mode, body.turns, send=build_and_send, publish=bus.publish)
 
 
 def _send(request: dict) -> dict:

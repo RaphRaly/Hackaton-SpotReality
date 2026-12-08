@@ -52,11 +52,11 @@ class LlmAnswer:
     reason: str  # why this path was taken; for logs, never sent out
 
 
-_state: dict = {"cooldown_until": 0.0, "last": {}, "risk_cache": {}}
+_state: dict = {"cooldown_until": 0.0, "last": {}, "risk_cache": {}, "role_cooldown": {}}
 
 
 def reset() -> None:
-    _state.update(cooldown_until=0.0, last={}, risk_cache={})
+    _state.update(cooldown_until=0.0, last={}, risk_cache={}, role_cooldown={})
 
 
 def last_source(role: str) -> str:
@@ -144,6 +144,63 @@ def warm_up() -> None:
     for item in catalogue.DERIVATIONS:
         explain_risk(item)
     _state["cooldown_until"] = 0.0
+
+
+# --- Generic JSON call (the insurer's AI) -----------------------------------------------
+
+@dataclass(frozen=True)
+class JsonAnswer:
+    data: dict | None  # the parsed JSON object, or None
+    source: Source
+    reason: str  # why this path was taken; for logs, never sent out
+
+
+def complete_json(role: str, system: str, user: str, schema: dict) -> JsonAnswer:
+    """One JSON-schema-constrained completion for `role`. Never raises; data is None on any failure.
+
+    Its cooldown is per role: if the insurer's AI is down, Dana's note writer keeps its own LLM.
+    Only the shape (a JSON object) is checked here; what the object says is the caller's business.
+    The insurer role uses INSURER_GEMINI_API_KEY when set (it would have its own key in real life)."""
+    if _setting("SPOTREALITY_LLM", "auto").lower() == "scripted":
+        return _json_fallback(role, "scripted mode")
+    key = _setting("GEMINI_API_KEY", "")
+    if role == "insurer":
+        key = _setting("INSURER_GEMINI_API_KEY", "") or key
+    if not key:
+        return _json_fallback(role, "no GEMINI_API_KEY")
+    if time.monotonic() < _state["role_cooldown"].get(role, 0.0):
+        return _json_fallback(role, "cooling down after a failure")
+    body = {
+        "model": _setting("GEMINI_MODEL", DEFAULT_MODEL),
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+        "temperature": 0.4,
+        "max_tokens": 1024,
+        "response_format": {"type": "json_schema", "json_schema": {"name": f"{role}_output", "schema": schema}},
+    }
+    effort = _setting("GEMINI_REASONING_EFFORT", DEFAULT_REASONING_EFFORT)
+    if effort:
+        body["reasoning_effort"] = effort
+    try:
+        timeout_s = float(_setting("LLM_TIMEOUT_S", str(DEFAULT_TIMEOUT_S)))
+        url = _setting("GEMINI_BASE_URL", DEFAULT_BASE_URL).rstrip("/") + "/chat/completions"
+        with httpx.Client(transport=TRANSPORT, timeout=httpx.Timeout(timeout_s, connect=min(timeout_s, 2.0))) as client:
+            response = client.post(url, json=body, headers={"Authorization": f"Bearer {key}"})
+        response.raise_for_status()
+        data = json.loads(response.json()["choices"][0]["message"]["content"])
+        if not isinstance(data, dict):
+            raise ValueError("not a JSON object")
+    except Exception as error:  # fail closed: the caller uses its fallback
+        _state["role_cooldown"][role] = time.monotonic() + COOLDOWN_S
+        reason = f"LLM call failed: {type(error).__name__}"  # never log the body: it may echo the key
+        log.warning("%s: %s", role, reason)
+        return _json_fallback(role, reason)
+    _state["last"][role] = "llm"
+    return JsonAnswer(data, "llm", "ok")
+
+
+def _json_fallback(role: str, reason: str) -> JsonAnswer:
+    _state["last"][role] = "fallback"
+    return JsonAnswer(None, "fallback", reason)
 
 
 # --- Shared: call, post-check, fallback -------------------------------------------------

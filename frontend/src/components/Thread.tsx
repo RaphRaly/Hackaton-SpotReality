@@ -25,7 +25,9 @@ function Message({ step, them, open, onChoice }: { step: Step; them: string; ope
     : "bg-pen-soft border border-pen/30 rounded-[3px]";
   return (
     <div className={`flex max-w-[80%] flex-col gap-1 ${mine ? "items-end self-end" : "items-start self-start"}`}>
-      <span className={`text-sm font-semibold ${step.who === "mine" ? "text-pen" : "text-mute"}`}>{label}</span>
+      <span className={`text-sm font-semibold ${step.who === "mine" ? "text-pen" : "text-mute"}`}>
+        {label}{step.meta && <span className="font-normal"> · {step.meta}</span>}
+      </span>
       <p className={`m-0 px-4 py-2.5 text-[17px] leading-snug ${bubble}`}>{step.text}</p>
     </div>
   );
