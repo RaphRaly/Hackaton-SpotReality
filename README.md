@@ -20,14 +20,15 @@
 7. [The sandbox: the code comes to the data](#the-sandbox-the-code-comes-to-the-data)
 8. [The demo](#the-demo)
 9. [What we deliberately do not do](#what-we-deliberately-do-not-do)
-10. [Tech stack](#tech-stack)
-11. [Repository layout](#repository-layout)
-12. [Roadmap](#roadmap)
-13. [Team roles](#team-roles)
-14. [Working rules](#working-rules)
-15. [Vocabulary](#vocabulary)
-16. [For AI coding assistants](#for-ai-coding-assistants)
-17. [Documents](#documents)
+10. [Known limits](#known-limits)
+11. [Tech stack](#tech-stack)
+12. [Repository layout](#repository-layout)
+13. [Roadmap](#roadmap)
+14. [Team roles](#team-roles)
+15. [Working rules](#working-rules)
+16. [Vocabulary](#vocabulary)
+17. [For AI coding assistants](#for-ai-coding-assistants)
+18. [Documents](#documents)
 
 ---
 
@@ -92,6 +93,10 @@ flowchart LR
 ---
 
 ## How it works
+
+![ACE in one page: Dana's AI, the gateway's six steps, Dana's decision, what never leaves](docs/architecture.svg)
+
+The same picture as a PNG for slides: [`docs/architecture.png`](docs/architecture.png).
 
 Two Python servers, **Dana's side** and **the insurer's side**, talking in A2A-compatible signed messages (Agent Cards at `/.well-known/agent-card.json`; see `docs/research/a2a-spike.md`).
 
@@ -206,6 +211,8 @@ The 1:30 demo:
 
 Full script: [`docs/05-presentation.md`](docs/05-presentation.md).
 
+Alternative for the same 1:30, with Dana's own AI (Claude Code) doing a real task, rehearsed on Windows with a real AI, the attacks to hand to the jury, a pre-flight checklist and the plan B (a 61 s recorded video): [`docs/demo-script.md`](docs/demo-script.md).
+
 ---
 
 ## What we deliberately do not do
@@ -217,14 +224,30 @@ Full script: [`docs/05-presentation.md`](docs/05-presentation.md).
 
 ---
 
+## Known limits
+
+What a jury member could rightly point out, said before they do:
+
+- **The AI types the approved values itself.** On a real site, Dana's AI fills the form: ACE decides *what* it receives and for which site, not where it types it. The per-site, 15-minute, 3-read mandate limits the damage; it does not control a malicious agent once it holds the approved values.
+- **A revocation stops the gateway, not the AI's memory.** Values already released stay in the AI's conversation. Hence the minimum, for one site, for 15 minutes.
+- **Pages built by JavaScript or behind a login** are not read by the gateway: the AI reports the field labels instead, which is less reliable than the gateway reading the HTML.
+- **Fields hidden by the page's own stylesheet** (an external CSS file or a custom class) are not detected. Inline styles, the `hidden` attribute, `type=hidden`, common hiding classes (`hidden`, `sr-only`...), off-screen and zero-size tricks are.
+- **One machine in the demo.** The agent's key and the gateway's key sit in the same local folder; in real life the agent's key lives with the agent and Dana's gateway on her device.
+- **Delivery to organisations is simulated.** Forms and tasks stop at the values released to Dana's AI; the insurer is our own agent; the shop and the newsletter are fictional pages; every value is fictional.
+- **The Guard without a Gemini key** uses its reviewed templates only; a request with no template asks Dana for every field (safe, but more clicks).
+- **Tested with Claude Code only.** Claude Desktop and Gemini CLI use the same MCP server (tested over real stdio) but were not run end to end.
+- **Task and form events are not on the stage's SSE stream yet** (the event schema must change first, in its own pull request).
+
+---
+
 ## Tech stack
 
 | Layer | Choice |
 |---|---|
 | Backend | Python **3.12**, FastAPI, managed with `uv` (Biscuit has no wheel above 3.13) |
 | Agent-to-agent transport | HTTP with our own signed envelope (Ed25519, nonce, timestamp), A2A-compatible: the spike carried it unchanged through `a2a-sdk` 1.4, rewiring judged not worth it before the demo |
-| Policy | OPA (Rego), one `evaluate` endpoint, `opa test` |
-| Mandate | Biscuit tokens (`biscuit-python`), if the 1-hour test passes; otherwise a signed JWS ([ADR 0002](docs/adr/0002-format-du-mandat.md)) |
+| Policy | OPA (Rego): `policy/gateway.rego` (the insurer exchange) and `policy/tasks.rego` (Dana's own AI), one `opa eval` per decision, `opa test` |
+| Mandate | Biscuit tokens (`biscuit-python`): Dana signs, holders may only attenuate, revocation by id ([ADR 0002](docs/adr/0002-format-du-mandat.md)) |
 | Sandbox | `wasmtime` (Python), modules written in WAT, no imports, fuel limit |
 | LLM | Gemini Flash free tier behind an OpenAI-compatible interface; scripted fallback. Used by the note writer, the Inspector's explanations, and offline to generate purpose templates |
 | Frontend | React 19, Vite, TypeScript, Tailwind v4: one app, four routes |
@@ -252,11 +275,19 @@ Stage switch: `SPOTREALITY_LLM=scripted` forces the scripted answers even with a
 ├── GLOSSARY.md          ← shared vocabulary (French, with terms to avoid)
 ├── Makefile             ← make dev / make test
 ├── backend/             ← FastAPI: Dana's side (port 8001) and the insurer's side (port 8002)
+│   └── modules/         ← Wasm modules: honest pricing + trapped ones
 ├── policy/              ← OPA policies + their tests
-├── modules/             ← Wasm modules: honest pricing + trapped ones
-├── frontend/            ← one React app: /stage, /dana, /insurer, /control
+├── frontend/            ← one React app, served at /dana/ and /insurer/ (hash routes: #home, #tasks, #forms...)
+│   └── public/          ← fictional demo sites: pizza-shop.html, jury-trap.html
+├── demo-agent/          ← Claude Code as Dana's own AI, locked to the ACE MCP server
+├── windows/             ← one-click launcher, stop, self-check, tests, demo launchers (Windows)
 └── docs/
     ├── events.schema.json      ← frozen contract between backend and screens
+    ├── tasks.md                ← Dana's own AI through MCP, tested with a real AI
+    ├── forms.md                ← the form desk and its attacks
+    ├── demo-script.md          ← the 1:30 with Dana's own AI, jury attacks, plan B
+    ├── demo/                   ← recorded video, frames, a real AI run
+    ├── architecture.svg        ← one-page architecture
     ├── 04-plan-de-route.md     ← the plan (French)
     ├── 05-presentation.md      ← official format, 10 slides, 1:30 demo, jury answers (French)
     ├── 06-catalogue.md         ← items, purpose templates, derived items, who may read what (French)

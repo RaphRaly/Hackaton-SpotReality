@@ -11,6 +11,7 @@ Without any AI:  uv run python -m spotreality.agent_mcp demo "order a family piz
 
 from __future__ import annotations
 
+import logging
 import os
 import sys
 import time
@@ -105,6 +106,7 @@ def ace_get_approved_data(task_id: str, site_url: str, wait_seconds: int = 45) -
 
 def demo(request: str, url: str, wait_s: int = 300) -> int:
     """The whole chain without any AI: the agent's part is scripted, everything else is real."""
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # a clean screen for the audience
     print(f"Dana: “{request}” on {url}")
     t = call({"action": "start", "intent": request, "site_url": url})
     if "error" in t:

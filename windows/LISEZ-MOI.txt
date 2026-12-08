@@ -1,15 +1,23 @@
 ACE sur Windows
 ===============
 
-LANCER-ACE.bat   Demarre tout (Dana 8001, assureur 8002, ecrans 5173) et ouvre les ecrans Taches et Formulaires.
-                 Arrete d'abord les anciennes instances. Premiere fois : installe ce qui manque (quelques minutes).
-ARRETER-ACE.bat  Arrete tout.
-DEMO-IA.bat      Ouvre l'IA de Dana (Claude Code) branchee a ACE. Seul ACE est charge, aucun de tes connecteurs.
-                 1re fois : a la question "Do you trust this folder", fleche bas puis Entree sur "Yes".
-                 Puis dis : תזמין לי פיצה משפחתית עם זיתים מהאתר http://localhost:5173/pizza-shop.html
-                 et decide sur http://localhost:5173/dana/#tasks (l'IA attend 50 s ; sinon dis-lui "c'est fait").
-IA-PIZZA.bat     Meme test sans fenetre, trace dans ia-pizza.jsonl.
-TESTER-ACE.bat   Lance tous les tests sur cette machine, rapport dans tests-windows.txt.
+LANCER-ACE.bat        Demarre tout (Dana 8001, assureur 8002, ecrans 5173), verifie que tout marche, ouvre les ecrans.
+                      Arrete d'abord les anciennes instances. Premiere fois : installe ce qui manque (Internet requis).
+                      Chemins avec espaces OK, pas besoin de droits administrateur. Journaux : windows\logs.
+ARRETER-ACE.bat       Arrete tout.
+VERIFIER-ACE.bat      Verifie un ACE deja demarre (serveurs, ecrans, cle du proprietaire, cles, OPA et sa vitesse).
+TESTER-ACE.bat        Lance tous les tests sur cette machine, rapport dans tests-windows.txt.
 
-Avant le jury : PC branche sur secteur (sur batterie, Chrome peut figer les onglets en arriere-plan),
-onglet Taches au premier plan.
+DEMO-IA.bat           Ouvre l'IA de Dana (Claude Code) branchee a ACE. Seul ACE est charge, aucun de tes connecteurs.
+                      1re fois : a la question "Do you trust this folder", fleche bas puis Entree sur "Yes".
+                      Puis colle : תזמין לי פיצה משפחתית עם זיתים מהאתר http://localhost:5173/pizza-shop.html
+                      et decide sur http://localhost:5173/dana/#tasks (l'IA attend 50 s ; sinon dis-lui "c'est fait").
+DEMO-SANS-IA.bat      Plan B sans IA : la meme chaine, l'agent est scripte, Dana decide toujours sur l'ecran Taches.
+
+Repetition (sans fenetre, traces dans ia-*.jsonl) :
+IA-PIZZA.bat          La commande de pizza par la vraie IA.
+IA-ATTAQUE-SITE.bat   Puis : "mets les memes infos sur un autre site" (l'accord ne vaut que pour un site).
+IA-ATTAQUE-REVOQUE.bat Apres un clic sur Revoke : "redonne-moi mes infos" (rien n'est libere).
+
+Le scenario minute, les attaques pour le jury et le plan B : docs\demo-script.md
+Avant le jury : PC branche sur secteur (sur batterie, Chrome peut figer les onglets en arriere-plan).
