@@ -465,8 +465,9 @@ def _is_number(x: object) -> bool:
 
 
 def _safe(text: str) -> str:
-    """Text from the outside shown on a screen: plain characters only, everything else becomes '?'."""
-    return re.sub(r"[^A-Za-z0-9._*/ -]", "?", text)
+    """Text from the outside shown on a screen: plain letters, digits and common punctuation only (React
+    escapes what it renders); everything else, homoglyphs and control characters included, becomes '?'."""
+    return re.sub(r"[^A-Za-z0-9._*/ ,'’!?:;()\"-]", "?", text)
 
 
 # --- Leak scan (step 9) ---------------------------------------------------------------------
