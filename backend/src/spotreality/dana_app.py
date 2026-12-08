@@ -87,6 +87,22 @@ def purposes() -> list[dict]:
             for p in (catalogue.PURPOSES[i] for i in catalogue.FROZEN_PURPOSES)]
 
 
+@app.get("/api/vault")
+def vault() -> dict:
+    """Dana's whole memory for her own screen (owner token only: never in OPEN_PATHS). Every vault item with its
+    value, its domain and whether it is NEVER shareable, plus the derived items computed by code (derived_from)."""
+    def label(item: str) -> str:
+        return item.split(".", 1)[-1].replace("_", " ").capitalize()
+    out: dict = {item: {"label_en": label(item), "domain": catalogue.ITEMS.get(item, item.split(".")[0]),
+                        "value": value, "never": item in catalogue.NEVER}
+                 for item, value in gateway.vault.items() if not item.startswith("_")}
+    for derived_id, d in catalogue.DERIVED.items():
+        if d.source in gateway.vault:
+            out[derived_id] = {"label_en": label(derived_id), "domain": catalogue.ITEMS[derived_id],
+                               "value": d.compute(gateway.vault[d.source]), "never": False, "derived_from": d.source}
+    return out
+
+
 @app.post("/api/agent/open")
 def agent_open(body: OpenIn) -> dict:
     """Dana's agent writes the opening message to the other agent. The LLM sees the purpose label, the intent

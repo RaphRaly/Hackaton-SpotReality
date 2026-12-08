@@ -1,9 +1,10 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import "@fontsource-variable/heebo";
 import { post } from "../live/api";
-import { DANA_FILE, EXPERT_ONLY, NEVER, SAMPLE_QUESTIONS, displayValue, type VaultValue } from "../live/danaFile";
-import { ITEM_LABEL_HE as names } from "../live/labels";
-import { matchingItems } from "../live/matchItems";
+import { DOMAINS, INTENT_CHIPS, NEVER_NEARBY, domainOf, purposeHint } from "../live/intents";
+import { labelHe, labelsHe } from "../live/labels";
+import { PURPOSES, type Mode } from "../live/purposes";
+import Conversation, { STOPPED, useTalkEvents, type Opening } from "../components/Conversation";
 import { AceHeaderLogo, Icon } from "../ui";
 import TalkIcon from "../components/TalkIcon";
 import token from "../assets/ace-token.webp";
@@ -11,150 +12,211 @@ import historyIcon from "../assets/dock-history.webp";
 import assistantIcon from "../assets/dock-assistant.webp";
 import vaultIcon from "../assets/dock-vault.webp";
 import "./assistant.css";
+import "./talk.css";
 
 type View = "chat" | "vault" | "recent";
-type Vault = Record<string, VaultValue>;
-interface Reply {
-  request_id: string; note_answer: string; fields: Record<string, unknown>;
-  refused: string[]; withheld: string[]; source: "llm" | "fallback" | null;
-}
-interface Exchange { question: string; reply: Reply }
+type Step = "intent" | "checklist" | "talk";
+interface VaultItem { label_en: string; domain: string; value: unknown; never: boolean; derived_from?: string }
+interface Draft { purpose: string; expected: string[]; source: "template" | "llm" | "rules"; reserved_for_expert?: string[] }
+interface PurposeApi { id: string; label_he?: string; never_in_scope?: string[] }
+interface Past { id: string; intent: string; purpose: string; shared: number; blocked: number }
+
 // In a right-to-left page the first item sits on the right: history, assistant, vault read from the right.
 const navigation = [
   { view: "recent", title: "היסטוריה", icon: historyIcon },
   { view: "chat", title: "עוזר", icon: assistantIcon },
   { view: "vault", title: "כספת", icon: vaultIcon },
 ] as const;
-// Plates, coordinates, dates, amounts and numbers read left to right inside the Hebrew text.
-const LTR = new Set(["vehicle.plate", "vehicle.vin", "vehicle.crash_location", "vehicle.odometer", "bank.balance", "driver.birth_date"]);
-const Val = ({ id, value }: { id: string; value: unknown }) => {
-  const text = typeof value === "boolean" ? displayValue(value) : String(value);
-  return LTR.has(id) ? <bdi dir="ltr">{text}</bdi> : <bdi>{text}</bdi>;
-};
+const SOURCE_HE = { template: "תבנית", llm: "AI", rules: "כללים" } as const;
+const HISTORY_KEY = "ace-home-history";
+const loadHistory = (): Past[] => { try { return JSON.parse(sessionStorage.getItem(HISTORY_KEY) ?? "[]"); } catch { return []; } };
+const show = (v: unknown) => typeof v === "boolean" ? (v ? "כן" : "לא") : String(v);
 const Private = () => <span className="trial-badge"><Icon name="lock" size={13}/> תמיד פרטי</span>;
-const ALL_IDS = Object.keys(names);
 
 export default function Assistant() {
   const [view, setView] = useState<View>("chat");
-  const [vault, setVault] = useState<Vault>({});
-  const [field, setField] = useState("");
-  const [value, setValue] = useState("");
-  const [question, setQuestion] = useState("");
-  const [review, setReview] = useState(false);
-  const [allow, setAllow] = useState<string[]>([]);
-  const [history, setHistory] = useState<Exchange[]>([]);
-  const [current, setCurrent] = useState<Exchange | null>(null);
+  const [step, setStep] = useState<Step>("intent");
+  const [intent, setIntent] = useState("");
+  const [hostile, setHostile] = useState(false);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [vault, setVault] = useState<Record<string, VaultItem>>({});
+  const [apiPurposes, setApiPurposes] = useState<PurposeApi[]>([]);
+  const [unticked, setUnticked] = useState<string[]>([]);
+  const [opening, setOpening] = useState<Opening | null>(null);
+  const [done, setDone] = useState(false);
+  const [stopped, setStopped] = useState("");
+  const [history, setHistory] = useState<Past[]>(loadHistory);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const sending = useRef(false);
-  const keys = ALL_IDS.filter(id => id in vault);
-  const matches = matchingItems(question).filter(id => id in names);
-  const requested = matches.length ? matches : keys;
-  // The Inspector proposes the city whenever the full address is asked: a derived row, computed by code.
-  const rows = requested.flatMap(id => id === "address.full" && id in vault && !requested.includes("address.city") ? [id, "address.city"] : [id]);
-  const cityOf = (v: VaultValue | undefined) => String(v ?? "").split(",").pop()!.trim();
-  const remaining = ALL_IDS.filter(k => !(k in vault));
+  const taskId = useRef("");
+  const { rows, online, leaks } = useTalkEvents();
 
-  function navigate(next: View) {
-    setView(next); setError("");
-  }
-  function prepare() {
-    if (!question.trim()) return;
-    setCurrent(null); setAllow([]); setReview(true);
-    navigate(keys.length ? "chat" : "vault");
-  }
-  function save(event: FormEvent) {
-    event.preventDefault();
-    if (!field || !value.trim()) return;
-    setVault({ ...vault, [field]: value.trim() }); setField(""); setValue("");
-  }
-  function remove(id: string) {
-    const next = { ...vault }; delete next[id];
-    setVault(next); setAllow(allow.filter(k => k !== id));
-  }
-  async function send() {
-    if (sending.current || !keys.length || !question.trim()) return;
-    sending.current = true; setBusy(true); setError("");
+  const loadVault = () => fetch("/dana/api/vault").then(r => r.ok ? r.json() : Promise.reject()).then(setVault).catch(() => setError("הכספת של דנה אינה זמינה כרגע."));
+  useEffect(() => {
+    void loadVault();
+    fetch("/dana/api/purposes").then(r => r.ok ? r.json() : []).then(d => { if (Array.isArray(d)) setApiPurposes(d); }).catch(() => undefined);
+  }, []);
+
+  const info = PURPOSES.find(p => p.id === draft?.purpose);
+  const custom = !!draft && !info;
+  const other = info?.other ?? "הצד השני";
+  const purposeLabel = info ? (apiPurposes.find(p => p.id === info.id)?.label_he ?? info.label) : "משימה חדשה";
+
+  // What the conversation produced, read from the gateway's real events.
+  const shared = [...new Set(rows.flatMap(r => Object.keys(r.answer?.fields ?? {})))];
+  const blocked = [...new Set(rows.flatMap(r => r.stamps.filter(s => s.kind === "block").map(s => s.item)))].filter(i => !shared.includes(i));
+  const waiting = [...new Set(rows.flatMap(r => r.stamps.filter(s => s.kind === "wait").map(s => s.item)))].filter(i => !shared.includes(i) && !blocked.includes(i));
+
+  useEffect(() => {
+    if (!done || !draft) return;
+    setHistory(xs => {
+      const entry = { id: taskId.current, intent, purpose: purposeLabel, shared: shared.length, blocked: blocked.length };
+      const next = xs.some(x => x.id === entry.id) ? xs.map(x => x.id === entry.id ? entry : x) : [entry, ...xs];
+      sessionStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, [done, shared.join(), blocked.join()]);
+
+  // Step 2: the Guard drafts the list from the intent (a frozen purpose when the wording is clear, else the live Guard).
+  async function prepare() {
+    const text = intent.trim();
+    if (!text || busy) return;
+    setBusy(true); setError("");
     try {
-      const shareable = allow.filter(id => rows.includes(id) && (id in vault || (id === "address.city" && "address.full" in vault)) && !NEVER.has(id));
-      const trial = await post("dana", "/trials", { values: vault, allow: shareable });
-      if (!trial.trial_id) throw new Error();
-      const reply: Reply = await post("insurer", "/request", { trial_id: trial.trial_id, items: requested, note: question.trim() });
-      if (!reply.request_id || !Array.isArray(reply.refused) || !reply.fields) throw new Error();
-      const exchange = { question: question.trim(), reply };
-      setHistory(xs => [exchange, ...xs]); setCurrent(exchange); setQuestion(""); setReview(false);
-    } catch { setError("הבדיקה לא הושלמה. מה שהזנתם נשמר. נסו שוב."); }
-    finally { sending.current = false; setBusy(false); }
+      const hint = purposeHint(text);
+      const d: Draft = await post("dana", "/mandate/draft", hint ? { purpose: hint, intent: text } : { intent: text });
+      await loadVault();
+      setDraft(d); setUnticked([]); setStep("checklist");
+    } catch (e) { setError(`ה-Guard לא הצליח להכין רשימה: ${(e as Error).message}`); }
+    finally { setBusy(false); }
   }
-  function again() { setCurrent(null); setReview(false); setAllow([]); navigate("chat"); }
 
-  const proposedCity = (r: Reply) => [...r.withheld, ...r.refused].includes("address.full");
-  const heading = (r: Reply) => r.source === "llm" ? "תשובת ה-AI" : r.source === "fallback" ? "תשובת גיבוי" : "החלטת השער";
+  // Step 3 to 5: sign, then Dana's agent opens and the other side's agent answers through the gateway.
+  async function signAndTalk() {
+    if (!draft || busy) return;
+    setBusy(true); setError(""); setStopped(""); setDone(false); taskId.current = `${Date.now()}`;
+    try {
+      // The assessor-only items belong to the car claim alone: no other task signs them.
+      const items = [...draft.expected.filter(i => !unticked.includes(i)), ...(draft.purpose === "car_claim" ? draft.reserved_for_expert ?? [] : [])];
+      await post("dana", "/mandate/sign", { purpose: draft.purpose, items });
+      setStep("talk");
+      let message = "", source = "fallback";
+      try {
+        const o = await post("dana", "/agent/open", { purpose: draft.purpose, intent: intent.trim(), lang: "he" });
+        message = String(o.message ?? ""); source = String(o.source ?? "llm");
+      } catch { /* Dana's opening endpoint is not there: the intent itself opens */ }
+      if (!message) message = `שלום, אני הסוכן של דנה. ${intent.trim()}`;
+      setOpening({ message, source });
+      const r = await post("insurer", "/agent", { opening: message, purpose: draft.purpose, mode: (hostile ? "hostile" : "honest") as Mode, turns: 2, lang: "he" });
+      const s = String(r.stopped ?? "");
+      setStopped(STOPPED.find(([k]) => s.includes(k))?.[1] ?? s);
+      setDone(true);
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  }
 
-  return <div className="trial-shell" lang="he" dir="rtl">
+  async function newTask() {
+    setBusy(true);
+    try { await post("dana", "/control/reset"); } catch { /* the page restarts anyway */ }
+    setBusy(false); setStep("intent"); setDraft(null); setOpening(null); setDone(false); setStopped(""); setError(""); setIntent(""); setHostile(false); setView("chat");
+  }
+  const navigate = (next: View) => { setView(next); setError(""); };
+
+  // Checklist rows: the purpose's expected items with Dana's real values; never items that matter, locked.
+  const never = draft ? [...new Set([
+    ...(apiPurposes.find(p => p.id === draft.purpose)?.never_in_scope ?? []),
+    ...(NEVER_NEARBY[draft.purpose] ?? []),
+    ...draft.expected.map(i => vault[i]?.derived_from ?? "").filter(Boolean),
+  ])].filter(i => vault[i]?.never) : [];
+  const proposals = (item: string) => Object.entries(vault).filter(([id, v]) => v.derived_from === item && !draft?.expected.includes(id));
+  const grouped = DOMAINS.map(d => ({ ...d, items: Object.entries(vault).filter(([id, v]) => !v.derived_from && domainOf(id) === d.id) })).filter(g => g.items.length);
+
+  const wide = view === "chat" && step === "talk";
+  const welcome = view === "chat" && step === "intent";
+  return <div className="trial-shell tk" lang="he" dir="rtl">
     <header className="trial-top"><a href="#home" aria-label="ACE, דף הבית" onClick={() => navigate("chat")}><AceHeaderLogo /></a>
       <a className="trial-link" href="#examples">עשרת המקרים <span aria-hidden="true">↖</span></a></header>
-    <main className={`trial-main ${view === "chat" && !review && !current ? "welcome" : ""}`}>
-      {view === "chat" && !review && !current && <>
+    <main className={`trial-main ${welcome ? "welcome" : ""}`} style={wide ? { width: "min(100% - 32px,1160px)" } : undefined}>
+      {!online && <p className="trial-error" role="alert">השרתים אינם זמינים כרגע.</p>}
+
+      {welcome && <>
         <img className="trial-token" src={token} alt="" />
-        <h1>מה תרצו לבדוק?</h1>
-        <p className="trial-intro">שאלו שאלה על תיק הרכב. אתם בוחרים מה ה-AI יכול לקרוא.</p>
-        <form className="trial-composer" onSubmit={e => { e.preventDefault(); prepare(); }}>
-          <textarea aria-label="השאלה שלכם" maxLength={500} placeholder="כתבו את השאלה…" value={question}
-            onChange={e => setQuestion(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); prepare(); } }} />
-          <button disabled={!question.trim()} className="trial-send" aria-label="המשך" title="המשך"><span aria-hidden="true">↑</span></button>
+        <h1>מה תרצו שהסוכן שלכם יעשה?</h1>
+        <p className="trial-intro">הסוכן שלכם מדבר עם הצד השני. ACE מחליט מה יוצא.</p>
+        <form className="trial-composer" onSubmit={e => { e.preventDefault(); void prepare(); }}>
+          <textarea aria-label="מה הסוכן יעשה" maxLength={400} placeholder="למשל: תזמין לי פיצה…" value={intent} disabled={busy}
+            onChange={e => setIntent(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void prepare(); } }} />
+          <button disabled={!intent.trim() || busy} className="trial-send" aria-label="המשך" title="המשך"><span aria-hidden="true">↑</span></button>
         </form>
-        <div className="trial-tools"><button onClick={() => navigate("vault")}><Icon name="plus" size={15}/> מלאו את הכספת</button></div>
-        <a className="trial-talk-card" href="#talk"><TalkIcon /><span><strong>צפו בשני סוכני AI מדברים</strong><small>ה-AI של דנה מול ה-AI של חברת הביטוח, והשער ACE מחליט מה יוצא</small></span><span aria-hidden="true">←</span></a>
-        <a className="trial-talk-card" href="/tasks.html" target="_blank" rel="noopener"><TalkIcon /><span><strong>משימות של הסוכן שלי</strong><small>ה-AI האישי שלך מבקש נתונים לאתר אמיתי, ואת מחליטה מה לשתף</small></span><span aria-hidden="true">←</span></a>
-        <p className="trial-hint" id="samples-label">נסו שאלה <span aria-hidden="true">↖</span></p>
+        <div className="trial-tools"><label><input type="checkbox" checked={hostile} onChange={e => setHostile(e.target.checked)}/> צד שני לא ישר</label></div>
+        {busy && <p className="trial-hint">ה-Guard מכין רשימה…</p>}
+        {error && <p className="trial-error" role="alert">{error}</p>}
+        <p className="trial-hint" id="samples-label">נסו משימה <span aria-hidden="true">↖</span></p>
         <div className="trial-chips" role="group" aria-labelledby="samples-label">
-          {SAMPLE_QUESTIONS.map(q => <button key={q} className={q === question ? "on" : undefined} onClick={() => setQuestion(q)}>{q}</button>)}
+          {INTENT_CHIPS.map(c => <button key={c.text} disabled={busy} className={c.text === intent ? "on" : undefined} onClick={() => setIntent(c.text)}>{c.text}</button>)}
         </div>
+        <a className="trial-talk-card" href="#talk"><TalkIcon /><span><strong>צפו בשני סוכני AI מדברים</strong><small>המסך המלא של השיחה, עם שליטה בצד השני</small></span><span aria-hidden="true">←</span></a>
       </>}
-      {view === "vault" && <>
-        <div className="trial-heading"><Icon name="lock"/><h1>הכספת שלי</h1></div>
-        <p className="trial-intro">{review ? "הוסיפו נתונים בדויים כדי לבדוק את השאלה." : "הוסיפו את הנתונים הבדויים שבהם תרצו להשתמש בבדיקות."}</p>
-        {!keys.length && <button className="trial-primary trial-fill" onClick={() => { setVault({ ...DANA_FILE }); setField(""); setValue(""); }}>מלאו עם התיק של דנה <span aria-hidden="true">↖</span></button>}
-        {!keys.length && <p className="trial-hint">כל נתוני תביעת הרכב של דנה: מספר רישוי, דוח נזקים, מיקום התאונה, דוח המיון, כתובת, יתרת חשבון ועוד.</p>}
-        {keys.length > 0 && <ul className="trial-list">{keys.map(id => <li key={id}>
-          <span><small>{names[id]}{NEVER.has(id) && <> <Private/></>}{EXPERT_ONLY.has(id) && <> <span className="trial-badge soft">לשמאי בלבד</span></>}</small><strong><Val id={id} value={vault[id]}/></strong></span>
-          <button aria-label={`מחיקה: ${names[id]}`} onClick={() => remove(id)}><Icon name="x" size={16}/></button></li>)}</ul>}
-        {remaining.length > 0 && <form className="trial-card" onSubmit={save}>
-          <label>סוג הנתון<select required value={field} onChange={e => setField(e.target.value)}><option value="">בחירת שדה…</option>{remaining.map(id => <option key={id} value={id}>{names[id]}</option>)}</select></label>
-          <label>ערך<input required maxLength={400} value={value} onChange={e => setValue(e.target.value)} placeholder="הזינו ערך בדוי…" /></label>
-          <button className="trial-secondary" disabled={!field || !value.trim()}><Icon name="plus" size={16}/> הוספה לכספת</button>
-        </form>}
-        {keys.length > 0 && <button className="trial-primary" onClick={() => navigate("chat")}>{review ? "בחירת הרשאות" : "לשאול שאלה"} <span aria-hidden="true">←</span></button>}
-      </>}
-      {view === "chat" && review && <>
-        <div className="trial-heading"><Icon name="shield"/><h1>מה מותר לשתף?</h1></div>
-        <blockquote>{question}</blockquote>
-        <p className="trial-intro">ה-AI יקבל את השאלה ואת הערכים המסומנים לבדיקה הזו בלבד. שאר הערכים נשארים פרטיים.</p>
+
+      {view === "chat" && step === "checklist" && draft && <>
+        <div className="trial-heading"><Icon name="shield"/><h1>ה-Guard מכין רשימה</h1></div>
+        <blockquote>{intent}</blockquote>
         <div className="trial-card">
-          {rows.map(id => <label key={id} className={`trial-choice ${NEVER.has(id) ? "never" : ""}`}><input type="checkbox" checked={allow.includes(id)} disabled={busy || NEVER.has(id) || (!(id in vault) && id !== "address.city")}
-            onChange={e => setAllow(e.target.checked ? [...allow, id] : allow.filter(k => k !== id))}/>
-            <span><strong>{names[id]}</strong>{NEVER.has(id) ? <Private/> : <small>{id in vault ? <Val id={id} value={vault[id]}/> : id === "address.city" && "address.full" in vault ? <>{cityOf(vault["address.full"])} · הפקח מציע במקום הכתובת המלאה</> : "לא נמצא בכספת"}</small>}</span>
-          </label>)}
+          <small>המטרה שזוהתה</small>
+          <p className="trial-answer"><strong>{purposeLabel}</strong> <span className="trial-badge soft">{SOURCE_HE[draft.source]}</span></p>
+          <small>הצד השני</small><strong>{other}</strong>
+        </div>
+        <h2 style={{ fontSize: "1.1rem", margin: "18px 0 6px" }}>מה לשתף</h2>
+        <div className="trial-card">
+          {draft.expected.length === 0 && <p className="trial-hint">ה-Guard לא הציע פריטים למשימה הזאת. אפשר להמשיך בלי לשתף דבר.</p>}
+          {draft.expected.map(id => <label key={id} className="trial-choice"><input type="checkbox" checked={!unticked.includes(id)} disabled={busy}
+            onChange={e => setUnticked(e.target.checked ? unticked.filter(x => x !== id) : [...unticked, id])}/>
+            <span><strong>{labelHe(id)}</strong>
+              <small><bdi>{vault[id] ? show(vault[id].value) : "לא נמצא בכספת"}</bdi>{vault[id]?.derived_from && <> · גרסה מצומצמת של {labelHe(vault[id].derived_from!)}</>}</small>
+              {proposals(id).map(([pid, v]) => <small key={pid}>הפקח יכול להציע במקום: {labelHe(pid)} (<bdi>{show(v.value)}</bdi>)</small>)}
+            </span></label>)}
+          {never.map(id => <label key={id} className="trial-choice never"><input type="checkbox" checked={false} disabled/>
+            <span><strong>{labelHe(id)}</strong><Private/></span></label>)}
         </div>
         {error && <p className="trial-error" role="alert">{error}</p>}
-        <div className="trial-actions"><button className="trial-primary" disabled={busy || !keys.length} onClick={send}>{busy ? "התשובה בדרך…" : "בדיקה מול ה-AI"} <Icon name="spark" size={17}/></button>
-          <button className="trial-text" disabled={busy} onClick={() => { setReview(false); }}>עריכת השאלה</button></div>
+        <div className="trial-actions"><button className="trial-primary" disabled={busy} onClick={() => void signAndTalk()}>{busy ? "חותם…" : "חתמו ושתפו"} <Icon name="shield" size={17}/></button>
+          <button className="trial-text" disabled={busy} onClick={() => void newTask()}>חזרה</button></div>
       </>}
-      {view === "chat" && current && <>
-        <div className="trial-heading"><Icon name="spark"/><h1>{heading(current.reply)}</h1></div>
-        <blockquote>{current.question}</blockquote>
-        <div className="trial-card"><p className="trial-answer">{current.reply.source === "fallback" ? "ה-AI לא סיפק תשובה שמישה. השער יישם את ההרשאות שלמטה." : current.reply.note_answer || "לא הועבר שום נתון."}</p>
-          <small>הנתונים שהועברו לחברת הביטוח</small>{Object.keys(current.reply.fields).length ? <dl>{Object.entries(current.reply.fields).map(([id,v]) => <div key={id}><dt>{names[id] ?? id}</dt><dd><Val id={id} value={v}/></dd></div>)}</dl> : <strong>אין</strong>}
-          {proposedCity(current.reply) && <small>הכתובת המלאה נשארה פרטית. הפקח הציע לשתף רק את העיר, והחלטה זו נשארת לדנה.</small>}
-          {[...current.reply.refused, ...current.reply.withheld].length > 0 && <small>נשאר פרטי · {[...current.reply.refused, ...current.reply.withheld].map(id => names[id] ?? id).join(", ")}</small>}
-        </div><button className="trial-primary" onClick={again}>לשאול שאלה נוספת <span aria-hidden="true">←</span></button>
+
+      {view === "chat" && step === "talk" && draft && <>
+        <div className="trial-heading"><Icon name="spark"/><h1>{purposeLabel}</h1></div>
+        <p className="trial-intro">הסוכן שלכם מול {other}. שער ACE מחליט מה יוצא.</p>
+        <Conversation rows={rows} other={other} opening={opening} onError={setError} empty="הסוכן שלכם כותב את הפנייה…" />
+        {busy && <p className="trial-hint">השיחה מתנהלת…</p>}
+        {stopped && <small>{stopped}</small>}
+        {error && <p className="trial-error" role="alert">{error}</p>}
+        {done && <div className="trial-card" aria-live="polite">
+          <p className="trial-answer"><strong>שותף:</strong> {shared.length ? labelsHe(shared) : "כלום"}</p>
+          <p className="trial-answer"><strong>נחסם:</strong> {blocked.length ? labelsHe(blocked) : "כלום"}</p>
+          {waiting.length > 0 && <p className="trial-answer"><strong>ממתין לדנה:</strong> {labelsHe(waiting)}</p>}
+          <p className="trial-answer"><strong>דליפות:</strong> {leaks}</p>
+        </div>}
+        {done && <button className="trial-primary" disabled={busy} onClick={() => void newTask()}>משימה חדשה <span aria-hidden="true">←</span></button>}
       </>}
+
+      {view === "vault" && <>
+        <div className="trial-heading"><Icon name="lock"/><h1>הכספת של דנה</h1></div>
+        <p className="trial-intro">כל מה שהזיכרון של דנה מחזיק. הסוכן מקבל רק את מה שנחתם למשימה.</p>
+        {error && <p className="trial-error" role="alert">{error}</p>}
+        {grouped.map(g => <section key={g.id}><h2 style={{ fontSize: "1.05rem", margin: "18px 0 0" }}>{g.label}</h2>
+          <ul className="trial-list">{g.items.map(([id, v]) => <li key={id}>
+            <span><small>{labelHe(id)}{v.never && <> <Private/></>}</small><strong dir="auto"><bdi>{show(v.value)}</bdi></strong></span></li>)}</ul></section>)}
+        <button className="trial-primary" onClick={() => navigate("chat")}>למשימה חדשה <span aria-hidden="true">←</span></button>
+      </>}
+
       {view === "recent" && <><div className="trial-heading"><Icon name="chat"/><h1>היסטוריה</h1></div>
-        {history.length ? <ul className="trial-list">{history.map(x => <li key={x.reply.request_id}><button onClick={() => { setCurrent(x); setReview(false); navigate("chat"); }}>{x.question} <span aria-hidden="true">↖</span></button></li>)}</ul> : <><p className="trial-intro">הבדיקות שלכם יופיעו כאן אחרי השאלה הראשונה.</p><button className="trial-primary" onClick={again}>לשאול שאלה <span aria-hidden="true">←</span></button></>}
+        {history.length ? <ul className="trial-list">{history.map(x => <li key={x.id}>
+          <span><strong>{x.intent}</strong><small>{x.purpose} · שותפו {x.shared} · נחסמו {x.blocked}</small></span></li>)}</ul>
+          : <p className="trial-intro">המשימות שלכם יופיעו כאן אחרי הראשונה.</p>}
+        <button className="trial-primary" onClick={() => navigate("chat")}>משימה חדשה <span aria-hidden="true">←</span></button>
       </>}
     </main>
-    <nav className="trial-dock four" aria-label="ניווט הבדיקה">
+    <nav className="trial-dock four" aria-label="ניווט">
       {navigation.map(item => (
         <button key={item.view} className={item.view === "chat" ? "dock-assistant" : undefined}
           disabled={busy} aria-current={view === item.view ? "page" : undefined} onClick={() => navigate(item.view)}>
