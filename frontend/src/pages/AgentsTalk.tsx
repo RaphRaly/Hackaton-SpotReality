@@ -170,7 +170,7 @@ export default function AgentsTalk() {
         {rows.map(t => <div className="tk-cols tk-row" key={t.id}>
           <div className="tk-side dana">
             {t.answer ? <div className="tk-bubble dana">
-              <p>{t.answer.note || (Object.keys(t.answer.fields).length ? "שלחתי את מה שהותר." : "אין לי מידע שדנה אישרה לשתף.")}</p>
+              <p dir="auto">{t.answer.note || (Object.keys(t.answer.fields).length ? "שלחתי את מה שהותר." : "אין לי מידע שדנה אישרה לשתף.")}</p>
               {Object.keys(t.answer.fields).length > 0 && <ul>{Object.entries(t.answer.fields).map(([k, v]) => <li key={k}>{fieldText(k, v)}</li>)}</ul>}
             </div> : <div className="tk-bubble dana ghost">{t.stamps.some(s => s.kind === "wait") ? "ממתין להחלטה של דנה…" : "…"}</div>}
             {t.decisions.filter(d => !d.resolved).map(d => <div className="tk-decide" key={d.kind + d.item}>
@@ -201,7 +201,7 @@ export default function AgentsTalk() {
           <div className="tk-side ins">
             <div className="tk-bubble ins">
               <small>סבב {t.n} · {t.source === "mcp" ? <b className="tk-mcp" style={{ background: "#ede9fe", color: "#5b21b6", borderRadius: 6, padding: "1px 7px" }}>AI חיצוני · <bdi dir="ltr">{t.client || "MCP"}</bdi></b> : t.source === "llm" ? "AI" : t.source === "fallback" ? "גיבוי" : "ידני"}</small>
-              <p>{t.note || "(בלי הודעה)"}</p>
+              <p dir="auto">{t.note || "(בלי הודעה)"}</p>
               <small>מבקש: {t.items.length ? labelsHe(t.items) : "כלום"}</small>
             </div>
           </div>
