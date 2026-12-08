@@ -14,18 +14,19 @@
 1. [The challenge](#the-challenge)
 2. [Our approach](#our-approach)
 3. [How it works](#how-it-works)
-4. [What happens when the insurer cheats](#what-happens-when-the-insurer-cheats)
-5. [The sandbox: the code comes to the data](#the-sandbox-the-code-comes-to-the-data)
-6. [The demo](#the-demo)
-7. [What we deliberately do not do](#what-we-deliberately-do-not-do)
-8. [Tech stack](#tech-stack)
-9. [Repository layout](#repository-layout)
-10. [Roadmap](#roadmap)
-11. [Team roles](#team-roles)
-12. [Working rules](#working-rules)
-13. [Vocabulary](#vocabulary)
-14. [For AI coding assistants](#for-ai-coding-assistants)
-15. [Documents](#documents)
+4. [Forms: the same rules for any form](#forms-the-same-rules-for-any-form)
+5. [What happens when the insurer cheats](#what-happens-when-the-insurer-cheats)
+6. [The sandbox: the code comes to the data](#the-sandbox-the-code-comes-to-the-data)
+7. [The demo](#the-demo)
+8. [What we deliberately do not do](#what-we-deliberately-do-not-do)
+9. [Tech stack](#tech-stack)
+10. [Repository layout](#repository-layout)
+11. [Roadmap](#roadmap)
+12. [Team roles](#team-roles)
+13. [Working rules](#working-rules)
+14. [Vocabulary](#vocabulary)
+15. [For AI coding assistants](#for-ai-coding-assistants)
+16. [Documents](#documents)
 
 ---
 
@@ -147,6 +148,12 @@ Any error at any step refuses the request (**fail closed**), including when the 
 
 ---
 
+## Forms: the same rules for any form
+
+Dana hands a form to her AI (web page, JSON or fillable PDF). It fills what is normal for that kind of form, holds back what is abnormal (a gym asking for her religion, a job form asking if she is pregnant, invisible fields asking for her card), explains why, and lets her send only what she accepted or stop. Values come from her profile through a gate with the same leak scan; the receipt is signed and the log is hash-chained. Live at `#forms`; details and attacks to try in [`docs/forms.md`](docs/forms.md).
+
+---
+
 ## What happens when the insurer cheats
 
 | The insurer tries to… | What stops it |
@@ -197,7 +204,7 @@ Full script: [`docs/05-presentation.md`](docs/05-presentation.md).
 - **Let an AI component block or release data.** The Guard and the Inspector detect, explain and propose; the gateway enforces the signed mandate.
 - **Make an LLM "obedient" with better prompts.** That is exactly the approach we argue loses.
 - **Let an LLM write values.** The Inspector proposes derived items computed by code; it never rewrites a value itself.
-- Forms and websites (they go on the vision slide), full mTLS or SPIFFE (see [ADR 0003](docs/adr/0003-authentification-sans-mtls.md)), formal protocol proofs, data signed by the hospital and the car (told in the pitch as the next step), a local model.
+- Websites beyond forms (forms now work: see [`docs/forms.md`](docs/forms.md)), full mTLS or SPIFFE (see [ADR 0003](docs/adr/0003-authentification-sans-mtls.md)), formal protocol proofs, data signed by the hospital and the car (told in the pitch as the next step), a local model.
 
 ---
 
@@ -368,6 +375,7 @@ These invariants must never be broken:
 | File | Content | Language |
 |---|---|---|
 | [`docs/team/`](docs/team/) | The team's Guard + Inspector design and the 9 final architecture decisions | Hebrew |
+| [`docs/forms.md`](docs/forms.md) | Forms V1: Dana's AI fills a form with only what it should; verifiers, gate rules, how to try to break it | English |
 | [`docs/04-plan-de-route.md`](docs/04-plan-de-route.md) | The plan: scope, risk tests, slices, hour-by-hour schedule | French |
 | [`docs/05-presentation.md`](docs/05-presentation.md) | Official format and scoring, the 10 slides, the 1:30 demo, answers to the 6 jury questions | French |
 | [`docs/06-catalogue.md`](docs/06-catalogue.md) | The catalogue: items, purpose templates, derived items, expected refusals | French |

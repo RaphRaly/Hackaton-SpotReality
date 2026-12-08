@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from . import identity, llm, mandate
 from .assistant_trial import router as trial_router
+from .forms_api import router as forms_router
 from .events import EventBus
 from .gateway import Gateway, MandateError
 
@@ -35,6 +36,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="SpotReality · Dana's side", lifespan=lifespan)
 
 app.include_router(trial_router)
+app.include_router(forms_router)  # Dana's form desk: /api/forms/*
 
 OPEN_PATHS = {"/api/health"}  # everything else under /api/ is Dana's control panel
 

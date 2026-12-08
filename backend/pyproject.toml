@@ -12,6 +12,7 @@ dependencies = [
     "biscuit-python>=0.4.0",
     "cryptography>=44",
     "mcp<2",
+    "pypdf>=5",
 ]
 
 [project.scripts]
