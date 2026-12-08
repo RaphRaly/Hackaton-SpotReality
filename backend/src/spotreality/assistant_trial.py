@@ -34,7 +34,9 @@ def _expire() -> None:
 
 @router.post("/api/trials")
 def start_trial(body: TrialIn) -> dict:
-    if set(body.allow) - body.values.keys() or set(body.allow) & catalogue.NEVER:
+    # An item can be ticked if it was entered, or if code derives it from an entered one (full address -> city).
+    derivable = {d.derived_item for source, d in catalogue.DERIVATIONS.items() if source in body.values}
+    if set(body.allow) - body.values.keys() - derivable or set(body.allow) & catalogue.NEVER:
         raise HTTPException(400, "Select a shareable field from this vault.")
     gateway = Gateway(EventBus("dana"), vault=dict(body.values))
     with _lock:

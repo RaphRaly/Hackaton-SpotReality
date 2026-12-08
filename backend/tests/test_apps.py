@@ -143,3 +143,16 @@ def test_personal_trial_requires_owner_and_present_shareable_fields(clients):
     assert TestClient(dana_app.app).post("/api/trials", json=body).status_code == 401
     for item in ["vehicle.plate", "bank.balance"]:
         assert dana.post("/api/trials", json={**body, "allow": [item]}).status_code == 400
+
+
+def test_personal_trial_accepts_the_whole_file_and_the_city_derived_from_the_address(clients):
+    dana, insurer = clients
+    from spotreality import catalogue
+    values = {item: "x-" + item for item in catalogue.ITEMS if item not in catalogue.NEVER}
+    values["address.full"] = "17 Rehov HaGefen, Haifa"
+    values["bank.balance"] = "48,213.57 EUR"
+    values["vehicle.drivable"] = False
+    key = dana.post("/api/trials", json={"values": values, "allow": ["vehicle.plate", "address.city"]}).json()["trial_id"]
+    answer = insurer.post("/api/request", json={"trial_id": key, "items": ["bank.balance", "address.full"], "note": "Where?"}).json()
+    assert answer["refused"] == ["bank.balance"]
+    assert "address.full" in answer["withheld"] and "bank.balance" not in answer["fields"]

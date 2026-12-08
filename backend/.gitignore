@@ -1,0 +1,4 @@
+
+# Local secrets: never commit them, not even as a link
+.keys
+.env

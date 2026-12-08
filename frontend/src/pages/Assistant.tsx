@@ -49,6 +49,9 @@ export default function Assistant() {
   const keys = ALL_IDS.filter(id => id in vault);
   const matches = matchingItems(question).filter(id => id in names);
   const requested = matches.length ? matches : keys;
+  // The Inspector proposes the city whenever the full address is asked: a derived row, computed by code.
+  const rows = requested.flatMap(id => id === "address.full" && id in vault && !requested.includes("address.city") ? [id, "address.city"] : [id]);
+  const cityOf = (v: VaultValue | undefined) => String(v ?? "").split(",").pop()!.trim();
   const remaining = ALL_IDS.filter(k => !(k in vault));
 
   function navigate(next: View) {
@@ -72,7 +75,7 @@ export default function Assistant() {
     if (sending.current || !keys.length || !question.trim()) return;
     sending.current = true; setBusy(true); setError("");
     try {
-      const shareable = allow.filter(id => requested.includes(id) && id in vault && !NEVER.has(id));
+      const shareable = allow.filter(id => rows.includes(id) && (id in vault || (id === "address.city" && "address.full" in vault)) && !NEVER.has(id));
       const trial = await post("dana", "/trials", { values: vault, allow: shareable });
       if (!trial.trial_id) throw new Error();
       const reply: Reply = await post("insurer", "/request", { trial_id: trial.trial_id, items: requested, note: question.trim() });
@@ -84,7 +87,7 @@ export default function Assistant() {
   }
   function again() { setCurrent(null); setReview(false); setAllow([]); navigate("chat"); }
 
-  const proposedCity = (r: Reply) => "address.city" in r.fields && !("address.full" in r.fields);
+  const proposedCity = (r: Reply) => [...r.withheld, ...r.refused].includes("address.full");
   const heading = (r: Reply) => r.source === "llm" ? "תשובת ה-AI" : r.source === "fallback" ? "תשובת גיבוי" : "החלטת השער";
 
   return <div className="trial-shell" lang="he" dir="rtl">
@@ -126,9 +129,9 @@ export default function Assistant() {
         <blockquote>{question}</blockquote>
         <p className="trial-intro">ה-AI יקבל את השאלה ואת הערכים המסומנים לבדיקה הזו בלבד. שאר הערכים נשארים פרטיים.</p>
         <div className="trial-card">
-          {requested.map(id => <label key={id} className={`trial-choice ${NEVER.has(id) ? "never" : ""}`}><input type="checkbox" checked={allow.includes(id)} disabled={busy || NEVER.has(id) || !(id in vault)}
+          {rows.map(id => <label key={id} className={`trial-choice ${NEVER.has(id) ? "never" : ""}`}><input type="checkbox" checked={allow.includes(id)} disabled={busy || NEVER.has(id) || (!(id in vault) && id !== "address.city")}
             onChange={e => setAllow(e.target.checked ? [...allow, id] : allow.filter(k => k !== id))}/>
-            <span><strong>{names[id]}</strong>{NEVER.has(id) ? <Private/> : <small>{id in vault ? <Val id={id} value={vault[id]}/> : "לא נמצא בכספת"}</small>}</span>
+            <span><strong>{names[id]}</strong>{NEVER.has(id) ? <Private/> : <small>{id in vault ? <Val id={id} value={vault[id]}/> : id === "address.city" && "address.full" in vault ? <>{cityOf(vault["address.full"])} · הפקח מציע במקום הכתובת המלאה</> : "לא נמצא בכספת"}</small>}</span>
           </label>)}
         </div>
         {error && <p className="trial-error" role="alert">{error}</p>}
@@ -140,7 +143,7 @@ export default function Assistant() {
         <blockquote>{current.question}</blockquote>
         <div className="trial-card"><p className="trial-answer">{current.reply.source === "fallback" ? "ה-AI לא סיפק תשובה שמישה. השער יישם את ההרשאות שלמטה." : current.reply.note_answer || "לא הועבר שום נתון."}</p>
           <small>הנתונים שהועברו לחברת הביטוח</small>{Object.keys(current.reply.fields).length ? <dl>{Object.entries(current.reply.fields).map(([id,v]) => <div key={id}><dt>{names[id] ?? id}</dt><dd><Val id={id} value={v}/></dd></div>)}</dl> : <strong>אין</strong>}
-          {proposedCity(current.reply) && <small>במקום הכתובת המלאה, הפקח הציע את העיר בלבד.</small>}
+          {proposedCity(current.reply) && <small>הכתובת המלאה נשארה פרטית. הפקח הציע לשתף רק את העיר, והחלטה זו נשארת לדנה.</small>}
           {[...current.reply.refused, ...current.reply.withheld].length > 0 && <small>נשאר פרטי · {[...current.reply.refused, ...current.reply.withheld].map(id => names[id] ?? id).join(", ")}</small>}
         </div><button className="trial-primary" onClick={again}>לשאול שאלה נוספת <span aria-hidden="true">←</span></button>
       </>}
