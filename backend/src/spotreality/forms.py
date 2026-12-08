@@ -602,7 +602,7 @@ def combine(opinions: list[Opinion]) -> str:
 # --- Dana's profile and derived values ---------------------------------------------------------------------------------
 
 def load_profile() -> dict:
-    data = json.loads((HERE / "forms_profile.json").read_text())
+    data = json.loads((HERE / "forms_profile.json").read_text(encoding="utf-8"))
     return {k: v for k, v in data.items() if not k.startswith("_")}
 
 
@@ -944,7 +944,7 @@ def fill_pdf(data: bytes, values: dict[str, str]) -> bytes:
 
 
 def samples() -> list[dict]:
-    return json.loads((HERE / "forms_samples.json").read_text())
+    return json.loads((HERE / "forms_samples.json").read_text(encoding="utf-8"))
 
 
 def parse_any(payload: dict) -> Form:
