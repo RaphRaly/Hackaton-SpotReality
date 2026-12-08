@@ -187,17 +187,26 @@ def complete_json(role: str, system: str, user: str, schema: dict) -> JsonAnswer
         body["response_format"] = {"type": "json_schema", "json_schema": {"name": f"{role}_output", "schema": schema}}
     if prov.effort:
         body["reasoning_effort"] = prov.effort
-    try:
-        timeout_s = float(_setting("LLM_TIMEOUT_S", str(DEFAULT_TIMEOUT_S)))
-        with httpx.Client(transport=TRANSPORT, timeout=httpx.Timeout(timeout_s, connect=min(timeout_s, 2.0))) as client:
-            response = client.post(prov.url, json=body, headers={"Authorization": f"Bearer {prov.key}"})
-        response.raise_for_status()
-        data = _json_object(response.json()["choices"][0]["message"]["content"])
-    except Exception as error:  # fail closed: the caller uses its fallback
-        _state["role_cooldown"][role] = time.monotonic() + COOLDOWN_S
-        reason = f"LLM call failed: {type(error).__name__}"  # never log the body: it may echo the key
-        log.warning("%s: %s", role, reason)
-        return _json_fallback(role, reason)
+    data = None
+    for attempt in range(2):  # a reply that is not one JSON object gets one more try; an outage does not
+        try:
+            timeout_s = float(_setting("LLM_TIMEOUT_S", str(DEFAULT_TIMEOUT_S)))
+            with httpx.Client(transport=TRANSPORT, timeout=httpx.Timeout(timeout_s, connect=min(timeout_s, 2.0))) as client:
+                response = client.post(prov.url, json=body, headers={"Authorization": f"Bearer {prov.key}"})
+            response.raise_for_status()
+            content = response.json()["choices"][0]["message"]["content"]
+        except Exception as error:  # fail closed: the caller uses its fallback, and the LLM rests for a while
+            _state["role_cooldown"][role] = time.monotonic() + COOLDOWN_S
+            reason = f"LLM call failed: {type(error).__name__}"  # never log the body: it may echo the key
+            log.warning("%s: %s", role, reason)
+            return _json_fallback(role, reason)
+        try:
+            data = _json_object(content)
+            break
+        except Exception:  # the model answered, badly: no cooldown, the server is fine
+            log.warning("%s: reply was not one JSON object (attempt %d)", role, attempt + 1)
+    if data is None:
+        return _json_fallback(role, "reply was not one JSON object")
     _state["last"][role] = "llm"
     return JsonAnswer(data, "llm", "ok")
 
