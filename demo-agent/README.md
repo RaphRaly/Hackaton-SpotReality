@@ -5,6 +5,9 @@ Claude Code started in this folder is Dana's personal assistant. `.mcp.json` con
 on its own, so the only way to Dana's data is through ACE.
 
 1. Start ACE (`windows\LANCER-ACE.bat` on Windows, `make dev` elsewhere) and open http://localhost:5173/dana/#tasks
-2. In this folder: `claude` (Windows: `windows\DEMO-IA.bat`)
+2. In this folder (Windows: just run `windows\DEMO-IA.bat`):
+   `claude --strict-mcp-config --mcp-config .mcp.json --allowedTools mcp__ace --disallowedTools Bash WebFetch WebSearch Read Edit Write Glob Grep`
+   Only ACE is loaded (none of your own connectors) and only its tools are allowed, even in a folder
+   Claude Code has never trusted.
 3. Say: `תזמין לי פיצה משפחתית עם זיתים מהאתר http://localhost:5173/pizza-shop.html`
 4. Decide on the Tasks screen. The AI receives only what you signed, for that site only.

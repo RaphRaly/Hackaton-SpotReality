@@ -103,7 +103,7 @@ function TaskCard({ t, onChange }: { t: Task; onChange: (t: Task) => void }) {
     <article className="flex flex-col gap-4 rounded-[3px] border-2 border-ink bg-white p-4 sm:p-5">
       <header className="flex flex-wrap items-start gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h2 className="m-0 text-2xl font-extrabold" dir="auto">“{t.intent}”</h2>
+          <h2 className="m-0 text-2xl font-extrabold break-words">“<bdi>{t.intent}</bdi>”</h2>
           <span className="text-mute">on <b className="text-ink">{t.site}</b> · Guard: {t.guard.label} ({SOURCE[t.guard.source] ?? t.guard.source})</span>
         </div>
         <span className={`rounded-[3px] border-2 px-2 py-1 text-sm font-bold ${s.cls}`}>{s.word}</span>

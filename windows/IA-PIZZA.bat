@@ -6,5 +6,5 @@ rem Decide on http://localhost:5173/dana/#tasks while it waits. Trace: ia-pizza.
 for %%I in ("%~dp0..") do set "ROOT=%%~fI"
 cd /d "%ROOT%\demo-agent"
 set PYTHONUTF8=1
-call claude -p --output-format stream-json --verbose < "%~dp0demande-pizza.txt" > "%~dp0ia-pizza.jsonl" 2> "%~dp0ia-pizza.err"
+call claude -p --strict-mcp-config --mcp-config .mcp.json --allowedTools mcp__ace --disallowedTools Bash WebFetch WebSearch Read Edit Write Glob Grep --output-format stream-json --verbose < "%~dp0demande-pizza.txt" > "%~dp0ia-pizza.jsonl" 2> "%~dp0ia-pizza.err"
 echo exit=%ERRORLEVEL%>> "%~dp0ia-pizza.err"
