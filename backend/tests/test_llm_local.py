@@ -69,3 +69,23 @@ def test_the_note_writer_also_uses_the_local_server(local):
     serve("The driver had a mild injury.")
     llm._complete("system", "user")
     assert seen[0]["url"].startswith("http://127.0.0.1:8080/v1") and seen[0]["body"]["reasoning_effort"] == "none"
+
+
+def test_one_bad_reply_gets_one_more_try(local, monkeypatch):
+    replies = iter(["Sure! Here is the plan.", '{"items": [], "note": "second try"}'])
+    seen = []
+
+    def fake(request: httpx.Request) -> httpx.Response:
+        seen.append(1)
+        return httpx.Response(200, json={"choices": [{"message": {"content": next(replies)}}]})
+    monkeypatch.setattr(llm, "TRANSPORT", httpx.MockTransport(fake))
+    answer = llm.complete_json("insurer", "s", "u", SCHEMA)
+    assert answer.source == "llm" and answer.data["note"] == "second try" and len(seen) == 2
+
+
+def test_a_bad_reply_does_not_put_the_ai_to_rest(local):
+    serve, _ = local
+    serve("no json here")
+    assert llm.complete_json("insurer", "s", "u", SCHEMA).source == "fallback"
+    serve('{"items": [], "note": "back"}')
+    assert llm.complete_json("insurer", "s", "u", SCHEMA).source == "llm"  # no 30 s cooldown after a parse error
