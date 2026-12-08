@@ -163,32 +163,29 @@ def complete_json(role: str, system: str, user: str, schema: dict) -> JsonAnswer
     The insurer role uses INSURER_GEMINI_API_KEY when set (it would have its own key in real life)."""
     if _setting("SPOTREALITY_LLM", "auto").lower() == "scripted":
         return _json_fallback(role, "scripted mode")
-    key = _setting("GEMINI_API_KEY", "")
-    if role == "insurer":
-        key = _setting("INSURER_GEMINI_API_KEY", "") or key
-    if not key:
+    prov = _provider(role)
+    if not prov.key:
         return _json_fallback(role, "no GEMINI_API_KEY")
     if time.monotonic() < _state["role_cooldown"].get(role, 0.0):
         return _json_fallback(role, "cooling down after a failure")
+    if not prov.json_schema:
+        system += "\n\nReply with ONLY one JSON object matching this JSON schema, no other text:\n" + json.dumps(schema)
     body = {
-        "model": _setting("GEMINI_MODEL", DEFAULT_MODEL),
+        "model": prov.model,
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         "temperature": 0.4,
         "max_tokens": 1024,
-        "response_format": {"type": "json_schema", "json_schema": {"name": f"{role}_output", "schema": schema}},
     }
-    effort = _setting("GEMINI_REASONING_EFFORT", DEFAULT_REASONING_EFFORT)
-    if effort:
-        body["reasoning_effort"] = effort
+    if prov.json_schema:
+        body["response_format"] = {"type": "json_schema", "json_schema": {"name": f"{role}_output", "schema": schema}}
+    if prov.effort:
+        body["reasoning_effort"] = prov.effort
     try:
         timeout_s = float(_setting("LLM_TIMEOUT_S", str(DEFAULT_TIMEOUT_S)))
-        url = _setting("GEMINI_BASE_URL", DEFAULT_BASE_URL).rstrip("/") + "/chat/completions"
         with httpx.Client(transport=TRANSPORT, timeout=httpx.Timeout(timeout_s, connect=min(timeout_s, 2.0))) as client:
-            response = client.post(url, json=body, headers={"Authorization": f"Bearer {key}"})
+            response = client.post(prov.url, json=body, headers={"Authorization": f"Bearer {prov.key}"})
         response.raise_for_status()
-        data = json.loads(response.json()["choices"][0]["message"]["content"])
-        if not isinstance(data, dict):
-            raise ValueError("not a JSON object")
+        data = _json_object(response.json()["choices"][0]["message"]["content"])
     except Exception as error:  # fail closed: the caller uses its fallback
         _state["role_cooldown"][role] = time.monotonic() + COOLDOWN_S
         reason = f"LLM call failed: {type(error).__name__}"  # never log the body: it may echo the key
@@ -223,25 +220,23 @@ def _complete(system: str, user: str) -> tuple[str | None, str | None]:
     """The raw completion, or (None, reason). Never raises."""
     if _setting("SPOTREALITY_LLM", "auto").lower() == "scripted":
         return None, "scripted mode"
-    key = _setting("GEMINI_API_KEY", "")
-    if not key:
+    prov = _provider()
+    if not prov.key:
         return None, "no GEMINI_API_KEY"
     if time.monotonic() < _state["cooldown_until"]:
         return None, "cooling down after a failure"
     body = {
-        "model": _setting("GEMINI_MODEL", DEFAULT_MODEL),
+        "model": prov.model,
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         "temperature": 0,
         "max_tokens": 512,  # generous: thinking may count; the post-check enforces the real length
     }
-    effort = _setting("GEMINI_REASONING_EFFORT", DEFAULT_REASONING_EFFORT)
-    if effort:
-        body["reasoning_effort"] = effort
+    if prov.effort:
+        body["reasoning_effort"] = prov.effort
     try:
         timeout_s = float(_setting("LLM_TIMEOUT_S", str(DEFAULT_TIMEOUT_S)))
-        url = _setting("GEMINI_BASE_URL", DEFAULT_BASE_URL).rstrip("/") + "/chat/completions"
         with httpx.Client(transport=TRANSPORT, timeout=httpx.Timeout(timeout_s, connect=min(timeout_s, 2.0))) as client:
-            response = client.post(url, json=body, headers={"Authorization": f"Bearer {key}"})
+            response = client.post(prov.url, json=body, headers={"Authorization": f"Bearer {prov.key}"})
         response.raise_for_status()
         content = response.json()["choices"][0]["message"]["content"]
         if not isinstance(content, str):
@@ -294,6 +289,47 @@ def _setting(name: str, default: str) -> str:
     if value is None:
         value = _read_env_file().get(name)
     return default if value is None else value.strip()
+
+
+# --- Provider: Gemini (default) or a local OpenAI-compatible server (SPOTREALITY_LLM=local) -------
+
+LOCAL_DEFAULT_URL = "http://127.0.0.1:8080/v1"  # mlx_vlm.server, preloaded before the demo
+LOCAL_DEFAULT_MODEL = "inferencerlabs/Qwen3.8-Flash-Next-MLX-Q6s"
+
+
+@dataclass(frozen=True)
+class Provider:
+    url: str  # .../chat/completions
+    model: str
+    key: str  # empty means "no LLM": the caller falls back
+    effort: str  # reasoning_effort, empty to leave it out
+    json_schema: bool  # does the server accept response_format json_schema?
+
+
+def _provider(role: str = "") -> Provider:
+    """Gemini by default. SPOTREALITY_LLM=local: a local server, no key, no quota, no network. The local
+    server runs speculative decoding, which refuses response_format, so JSON is asked in the prompt."""
+    if _setting("SPOTREALITY_LLM", "auto").lower() == "local":
+        url = _setting("LOCAL_LLM_URL", LOCAL_DEFAULT_URL).rstrip("/") + "/chat/completions"
+        return Provider(url, _setting("LOCAL_LLM_MODEL", LOCAL_DEFAULT_MODEL), "local",
+                        _setting("LOCAL_LLM_REASONING_EFFORT", "none"), False)
+    key = _setting("GEMINI_API_KEY", "")
+    if role == "insurer":
+        key = _setting("INSURER_GEMINI_API_KEY", "") or key
+    url = _setting("GEMINI_BASE_URL", DEFAULT_BASE_URL).rstrip("/") + "/chat/completions"
+    return Provider(url, _setting("GEMINI_MODEL", DEFAULT_MODEL), key,
+                    _setting("GEMINI_REASONING_EFFORT", DEFAULT_REASONING_EFFORT), True)
+
+
+def _json_object(text: str) -> dict:
+    """The JSON object in a completion, tolerating code fences or a sentence around it."""
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end <= start:
+        raise ValueError("no JSON object")
+    data = json.loads(text[start:end + 1])
+    if not isinstance(data, dict):
+        raise ValueError("not a JSON object")
+    return data
 
 
 def _read_env_file() -> dict[str, str]:
