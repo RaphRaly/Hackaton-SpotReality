@@ -82,7 +82,21 @@ def get_approved_data(task_id: str) -> dict:
 
 
 def main() -> None:
-    mcp.run()
+    """stdio by default (Gemini CLI, Claude Desktop). `--http` serves http://127.0.0.1:8003/mcp for remote
+    clients such as the Gemini web app, reached through a public tunnel (see docs/connect-your-ai.md).
+    Host checks are off in that mode: the tunnel's public name is not known in advance."""
+    import sys
+
+    if "--http" in sys.argv:
+        import anyio
+        from mcp.server.transport_security import TransportSecuritySettings
+
+        port = int(os.environ.get("DANA_MCP_PORT", "8003"))
+        anyio.run(lambda: mcp.run_streamable_http_async(
+            host="127.0.0.1", port=port, stateless_http=True, json_response=True,
+            transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False)))
+    else:
+        mcp.run()
 
 
 if __name__ == "__main__":
