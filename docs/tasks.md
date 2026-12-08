@@ -23,17 +23,38 @@ Tests: `backend/tests/test_tasks.py`. Builds on the `meir/real-ai-insurer` proto
 
 ## Connect your AI
 
-Claude Desktop (`claude_desktop_config.json`) or Gemini CLI (`~/.gemini/settings.json`):
+**Claude Code (tested with a real AI, Windows and Linux).** Start ACE, then run Claude Code in `demo-agent/`:
 
-```json
-{"mcpServers": {"ace": {"command": "uv", "args": ["run", "--directory", "<repo>/backend", "ace-agent-mcp"]}}}
+```
+cd demo-agent
+claude --strict-mcp-config --mcp-config .mcp.json --allowedTools mcp__ace --disallowedTools Bash WebFetch WebSearch Read Edit Write Glob Grep
 ```
 
-Then `make dev`, open `http://localhost:5173/#tasks`, and ask your AI: *"Order me a family pizza with olives on
-http://localhost:5173/pizza-shop.html"* (a fictional demo shop that asks too much on purpose), or any real site.
+On Windows: `windows\LANCER-ACE.bat`, then `windows\DEMO-IA.bat`. Only ACE is loaded (none of your own connectors),
+only its tools are allowed, and the AI cannot read pages or files by itself: Dana's data reaches it through ACE
+only. The first time, Claude Code asks whether you trust `demo-agent`: answer yes. Then say:
+
+> תזמין לי פיצה משפחתית עם זיתים מהאתר http://localhost:5173/pizza-shop.html
+
+(a fictional demo shop that asks too much on purpose) and decide on `http://localhost:5173/dana/#tasks`.
+`ace_get_approved_data` waits up to 50 s for your decision; if you take longer, the AI says so, and you tell it
+when you are done. Non-interactive check: `windows\IA-PIZZA.bat` (trace in `windows\ia-pizza.jsonl`).
+
+**Claude Desktop or Gemini CLI** (`claude_desktop_config.json`, `~/.gemini/settings.json`), absolute path to `backend`
+(not tested with these two clients yet; the MCP server is the same one, tested over real stdio):
+
+```json
+{"mcpServers": {"ace": {"command": "uv", "args": ["run", "--directory", "<repo>/backend", "ace-agent-mcp"],
+                        "env": {"DANA_URL": "http://127.0.0.1:8001", "PYTHONUTF8": "1"}}}}
+```
 
 No AI at hand: `cd backend && uv run python -m spotreality.agent_mcp demo "order me a family pizza with olives" http://localhost:5173/pizza-shop.html`.
 The agent's part is scripted; everything else is the real chain.
+
+**Tested with a real AI** (Claude Code 2.1, on Windows 11, through `demo-agent`): Dana approves (she receives
+the first name, phone, street, city; card, ID, salary, passport stay out; the answer is in Hebrew), Dana stops
+(nothing released, nothing filled), Dana does not answer in time (the AI waits, invents nothing, asks her).
+Protocol tests: `backend/tests/test_agent_mcp_stdio.py` drives the real MCP server over stdio.
 
 ## The team's list of problems, checked one by one
 
@@ -69,4 +90,5 @@ mandate · an AI Guard proposing card numbers or health data · hidden fields an
 - On a real site the AI still types the values itself (with a browser tool): ACE decides **what** it gets, not where it types. The per-site mandate and the "fill only these" rules limit the damage, not a malicious agent's behaviour once it holds the approved values.
 - Pages behind a login or built by JavaScript: the AI reports the field labels instead of the HTML (less reliable than the gateway reading the page).
 - The agent's key and the gateway's key sit in the same local folder in the demo; in real life the agent's key lives with the agent.
+- In the demo the AI has no browser: it gives Dana the approved values to type. With a browser tool it would type them itself, under the same rules.
 - Task events are not on the stage's SSE stream yet (schema change first, in its own pull request).

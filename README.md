@@ -153,6 +153,8 @@ Any error at any step refuses the request (**fail closed**), including when the 
 
 Dana connects her own AI (Claude, Gemini...) to ACE through MCP (`ace-agent-mcp`) and asks it, for example, *"order me a family pizza with olives"*. The AI never holds her details. The Guard guesses what such a task normally needs (reviewed templates, or an AI proposal checked by code), the gateway reads the real page itself and compares, Dana decides field by field on her screen, her yes becomes a **Biscuit mandate for that site only** (15 minutes, 3 reads), and each release goes through the agent's signature, the Biscuit, **OPA** (`policy/tasks.rego`) and the leak scan. Payment and secrets never go through the AI. Details: [`docs/tasks.md`](docs/tasks.md).
 
+Try it with a real AI: Claude Code in [`demo-agent/`](demo-agent/README.md) (tested end to end). On Windows: `windows\LANCER-ACE.bat` starts everything, `windows\DEMO-IA.bat` opens Dana's AI, `windows\TESTER-ACE.bat` runs the whole test suite.
+
 ---
 
 ## Forms: the same rules for any form

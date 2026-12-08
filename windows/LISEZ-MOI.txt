@@ -1,0 +1,15 @@
+ACE sur Windows
+===============
+
+LANCER-ACE.bat   Demarre tout (Dana 8001, assureur 8002, ecrans 5173) et ouvre les ecrans Taches et Formulaires.
+                 Arrete d'abord les anciennes instances. Premiere fois : installe ce qui manque (quelques minutes).
+ARRETER-ACE.bat  Arrete tout.
+DEMO-IA.bat      Ouvre l'IA de Dana (Claude Code) branchee a ACE. Seul ACE est charge, aucun de tes connecteurs.
+                 1re fois : a la question "Do you trust this folder", fleche bas puis Entree sur "Yes".
+                 Puis dis : תזמין לי פיצה משפחתית עם זיתים מהאתר http://localhost:5173/pizza-shop.html
+                 et decide sur http://localhost:5173/dana/#tasks (l'IA attend 50 s ; sinon dis-lui "c'est fait").
+IA-PIZZA.bat     Meme test sans fenetre, trace dans ia-pizza.jsonl.
+TESTER-ACE.bat   Lance tous les tests sur cette machine, rapport dans tests-windows.txt.
+
+Avant le jury : PC branche sur secteur (sur batterie, Chrome peut figer les onglets en arriere-plan),
+onglet Taches au premier plan.
