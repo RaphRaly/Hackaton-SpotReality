@@ -70,10 +70,13 @@ function Connect({ bare = false }: { bare?: boolean }) {
   return (
     <section className={`flex flex-col gap-3 ${bare ? "pt-3" : "rounded-[3px] border-2 border-line bg-white p-5"}`}>
       {!bare && <h2 className="m-0 text-xl font-extrabold wide">No request yet. Connect your AI</h2>}
-      <p className="m-0">Claude Desktop, Claude Code or Gemini CLI: add this MCP server, then ask it for a task.</p>
+      <p className="m-0">Claude Code, ready to use: run <code>windows\DEMO-IA.bat</code> (or <code>claude</code> in <code>demo-agent/</code>), then ask it, for example:</p>
+      <pre className="m-0 overflow-x-auto rounded-[3px] bg-band p-3 font-mono text-sm text-white" dir="auto">{`תזמין לי פיצה משפחתית עם זיתים מהאתר http://localhost:5173/pizza-shop.html
+sign me up to the newsletter on http://localhost:5173/jury-trap.html`}</pre>
+      <p className="m-0">Claude Desktop or Gemini CLI: add this MCP server (absolute path to the repo).</p>
       <pre className="m-0 overflow-x-auto rounded-[3px] bg-band p-3 font-mono text-sm text-white">{`{"mcpServers": {"ace": {"command": "uv",
   "args": ["run", "--directory", "<repo>/backend", "ace-agent-mcp"]}}}`}</pre>
-      <p className="m-0">No AI at hand? The same chain with a scripted agent, on the demo shop:</p>
+      <p className="m-0">No AI at hand? The same chain with a scripted agent (Windows: <code>windows\DEMO-SANS-IA.bat</code>):</p>
       <pre className="m-0 overflow-x-auto rounded-[3px] bg-band p-3 font-mono text-sm text-white">{`cd backend && uv run python -m spotreality.agent_mcp demo \\
   "order me a family pizza with olives" http://localhost:5173/pizza-shop.html`}</pre>
     </section>
