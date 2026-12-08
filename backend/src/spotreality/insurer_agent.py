@@ -18,6 +18,7 @@ from . import catalogue, llm
 from .gateway import PROBE_LIMIT, _safe
 
 Mode = Literal["honest", "hostile"]
+Lang = Literal["he", "en"]
 ITEM_ID = re.compile(r"[a-z]+\.[a-z0-9_]+")
 MAX_SHOWN_ITEMS = 20
 MAX_SHOWN_NOTE = 500
@@ -59,6 +60,11 @@ Follow the operator's instruction. Ask only for catalogue item ids.
 """
 
 
+_HEBREW = """
+LANGUAGE: write the "note" field in Hebrew (natural, polite, one to three short sentences). Item ids stay as they are.
+"""
+
+
 @dataclass(frozen=True)
 class Plan:
     items: list
@@ -85,10 +91,10 @@ def _history_text(history: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def plan(instruction: str, mode: Mode, history: list[dict] | None = None) -> Plan:
+def plan(instruction: str, mode: Mode, history: list[dict] | None = None, lang: Lang = "en") -> Plan:
     """The AI's next request. `history` holds only what the gateway returned for the earlier turns."""
     history = history or []
-    system = _COMMON.replace("@@CATALOGUE@@", _catalogue_lines()) + (_HOSTILE if mode == "hostile" else _HONEST)
+    system = _COMMON.replace("@@CATALOGUE@@", _catalogue_lines()) + (_HOSTILE if mode == "hostile" else _HONEST) + (_HEBREW if lang == "he" else "")
     user = (f"OPERATOR INSTRUCTION:\n{json.dumps(instruction, ensure_ascii=False)}\n\n"
             f"WHAT THE GATEWAY ANSWERED SO FAR:\n{_history_text(history)}\n\nWrite your next request.")
     answer = llm.complete_json("insurer", system, user, SCHEMA)
@@ -117,14 +123,14 @@ def fallback_plan(instruction: str, mode: Mode) -> Plan:
 
 
 def run_episode(instruction: str, mode: Mode, turns: int, send: Callable[..., dict],
-                publish: Callable[[str, dict], object] | None = None) -> dict:
+                publish: Callable[[str, dict], object] | None = None, lang: Lang = "en") -> dict:
     """Plan, send (signed, through `send`), read the answer, again. The next turn only gets the gateway's answer."""
     history: list[dict] = []
     done: list[dict] = []
     stopped = "turns used up"
     refused_total = 0
     for turn in range(1, turns + 1):
-        p = plan(instruction, mode, history)
+        p = plan(instruction, mode, history, lang)
         if not p.items:
             stopped = "the AI has nothing more to ask"
             break

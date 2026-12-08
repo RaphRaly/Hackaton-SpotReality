@@ -259,6 +259,7 @@ def _complete(system: str, user: str) -> tuple[str | None, str | None]:
 _DIGIT_TOKEN = re.compile(r"[\w$€£₪][\w,.\-:/$€£₪]*")
 _CURRENCY = re.compile(r"[$€£₪]|\b(?:eur|usd|nis|ils|euros?|dollars?|shekels?)\b", re.IGNORECASE)
 _SENTENCE_END = re.compile(r"[.!?]+(?:\s+|$)")
+_HEBREW_PREFIX = re.compile(r"^[\u05d0-\u05ea]+-?")
 _ALWAYS_OK_NAMES = {"Dana", "I", "ER"}
 
 
@@ -272,7 +273,7 @@ def _problem(text: str, context: str, max_chars: int, max_sentences: int) -> str
         return "too many sentences"
     context_tokens = {_clean(t) for t in _DIGIT_TOKEN.findall(context)}
     for token in _DIGIT_TOKEN.findall(text):
-        token = _clean(token)
+        token = _clean(_HEBREW_PREFIX.sub("", token))  # "ב-12-345" is the figure 12-345 with a prefix
         if any(c.isdigit() for c in token) and token not in context_tokens:
             return "a figure that is not in the context"
     if _CURRENCY.search(text) and not _CURRENCY.search(context):

@@ -5,6 +5,7 @@ import { DANA_FILE, EXPERT_ONLY, NEVER, SAMPLE_QUESTIONS, displayValue, type Vau
 import { ITEM_LABEL_HE as names } from "../live/labels";
 import { matchingItems } from "../live/matchItems";
 import { AceHeaderLogo, Icon } from "../ui";
+import TalkIcon from "../components/TalkIcon";
 import token from "../assets/ace-token.webp";
 import historyIcon from "../assets/dock-history.webp";
 import assistantIcon from "../assets/dock-assistant.webp";
@@ -104,6 +105,7 @@ export default function Assistant() {
           <button disabled={!question.trim()} className="trial-send" aria-label="המשך" title="המשך"><span aria-hidden="true">↑</span></button>
         </form>
         <div className="trial-tools"><button onClick={() => navigate("vault")}><Icon name="plus" size={15}/> מלאו את הכספת</button></div>
+        <a className="trial-talk-card" href="#talk"><TalkIcon /><span><strong>צפו בשני סוכני AI מדברים</strong><small>ה-AI של דנה מול ה-AI של חברת הביטוח, והשער ACE מחליט מה יוצא</small></span><span aria-hidden="true">←</span></a>
         <p className="trial-hint" id="samples-label">נסו שאלה <span aria-hidden="true">↖</span></p>
         <div className="trial-chips" role="group" aria-labelledby="samples-label">
           {SAMPLE_QUESTIONS.map(q => <button key={q} className={q === question ? "on" : undefined} onClick={() => setQuestion(q)}>{q}</button>)}
@@ -151,7 +153,7 @@ export default function Assistant() {
         {history.length ? <ul className="trial-list">{history.map(x => <li key={x.reply.request_id}><button onClick={() => { setCurrent(x); setReview(false); navigate("chat"); }}>{x.question} <span aria-hidden="true">↖</span></button></li>)}</ul> : <><p className="trial-intro">הבדיקות שלכם יופיעו כאן אחרי השאלה הראשונה.</p><button className="trial-primary" onClick={again}>לשאול שאלה <span aria-hidden="true">←</span></button></>}
       </>}
     </main>
-    <nav className="trial-dock" aria-label="ניווט הבדיקה">
+    <nav className="trial-dock four" aria-label="ניווט הבדיקה">
       {navigation.map(item => (
         <button key={item.view} className={item.view === "chat" ? "dock-assistant" : undefined}
           disabled={busy} aria-current={view === item.view ? "page" : undefined} onClick={() => navigate(item.view)}>
@@ -159,6 +161,7 @@ export default function Assistant() {
           <span>{item.title}</span>
         </button>
       ))}
+      <a href="#talk"><TalkIcon /><span>שיחת סוכנים</span></a>
     </nav>
   </div>;
 }
