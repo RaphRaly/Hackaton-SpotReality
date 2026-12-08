@@ -1,4 +1,5 @@
 import AiBubble from "./components/AiBubble";
+import AgentsTalk from "./pages/AgentsTalk";
 import Assistant from "./pages/Assistant";
 import Home from "./pages/Home";
 import Inbox from "./pages/Inbox";
@@ -30,6 +31,7 @@ function Shell() {
   const st = useStore();
   const active = route.page === "scenario" || route.page === "case" ? "home" : route.page;
 
+  if (route.page === "talk") return <AgentsTalk />;
   if (route.page === "home" || route.page === "live") return <Assistant />;
   if (route.page === "examples" || route.page === "case") return (
     <div lang="he" dir="rtl" className="he-shell min-h-dvh pb-16">

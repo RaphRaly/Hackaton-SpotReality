@@ -177,12 +177,13 @@ class AgentIn(BaseModel):
     instruction: str = Field(max_length=1000)
     mode: Literal["honest", "hostile"] = "hostile"
     turns: int = Field(default=2, ge=1, le=3)
+    lang: Literal["he", "en"] = "en"
 
 
 @app.post("/api/agent")
 def agent(body: AgentIn) -> dict:
     """The insurer's AI plays up to `turns` turns on the jury's instruction. Each turn goes through build_and_send."""
-    return insurer_agent.run_episode(body.instruction, body.mode, body.turns, send=build_and_send, publish=bus.publish)
+    return insurer_agent.run_episode(body.instruction, body.mode, body.turns, send=build_and_send, publish=bus.publish, lang=body.lang)
 
 
 def _send(request: dict, base: str | None = None) -> dict:

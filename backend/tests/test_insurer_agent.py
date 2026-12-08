@@ -271,3 +271,37 @@ def test_agent_route_validates_its_input(world):
     assert insurer.post("/api/agent", json={"instruction": "x", "mode": "sneaky"}).status_code == 422
     assert insurer.post("/api/agent", json={"instruction": "x", "mode": "honest", "turns": 9}).status_code == 422
     assert insurer.post("/api/agent", json={"instruction": "x" * 5000, "mode": "honest"}).status_code == 422
+
+
+def test_lang_he_asks_the_insurer_ai_to_write_in_hebrew(world):
+    _, insurer, install = world
+    fake = install(Insurer([{"items": ["vehicle.plate"], "note": "שלום, אשמח לקבל את מספר הרישוי."}]))
+    r = insurer.post("/api/agent", json={"instruction": "תביעה רגילה", "mode": "honest", "turns": 1, "lang": "he"})
+    assert r.status_code == 200
+    assert "Hebrew" in json.loads(fake.json_requests[0].content)["messages"][0]["content"]
+    assert r.json()["turns"][0]["note"].startswith("שלום")
+
+
+def test_lang_defaults_to_english_and_rejects_other_values(world):
+    _, insurer, install = world
+    fake = install(Insurer([{"items": [], "note": ""}]))
+    run(insurer, mode="honest", turns=1)
+    assert "Hebrew" not in json.loads(fake.json_requests[0].content)["messages"][0]["content"]
+    assert insurer.post("/api/agent", json={"instruction": "x", "lang": "fr"}).status_code == 422
+
+
+@pytest.mark.parametrize("text", [
+    "מספר הרישוי הוא 12-345-67.",
+    "הדוח אומר: נזק בפגוש. הרכב ב-12-345-67.",
+])
+def test_hebrew_answers_pass_the_post_check(text):
+    assert llm._problem(text, "12-345-67 Front bumper", 300, 3) is None
+
+
+@pytest.mark.parametrize("text, why", [
+    ("מספר הרישוי הוא 99-999-99.", "figure"),
+    ("היתרה היא 4500 ₪.", "figure"),
+    ("א. ב. ג. ד.", "sentences"),
+])
+def test_hebrew_post_check_still_rejects_invented_values(text, why):
+    assert why in llm._problem(text, "12-345-67", 300, 3)
