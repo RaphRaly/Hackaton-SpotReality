@@ -2,7 +2,6 @@
 
 import os
 import re
-import threading
 import uuid
 from contextlib import asynccontextmanager
 from typing import Literal
@@ -25,8 +24,7 @@ bus = EventBus("insurer")
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    threading.Thread(target=llm.warm_up, daemon=True, name="llm-warm-up").start()  # not on import: never during tests
-    yield
+    yield  # no warm-up here: the Inspector's explanations live on Dana's side, and each call costs quota
 
 
 app = FastAPI(title="SpotReality · Insurer's side", lifespan=lifespan)

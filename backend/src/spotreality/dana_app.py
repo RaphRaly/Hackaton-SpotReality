@@ -24,7 +24,10 @@ mandate.authority()  # Dana's root key, at startup: an unusable SPOTREALITY_MAND
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     # Only when the server really starts (not on import, so never during tests): warm the LLM up.
-    threading.Thread(target=llm.warm_up, daemon=True, name="llm-warm-up").start()  # no key: instant no-op
+    # Not under `make dev` (SPOTREALITY_WARMUP=0): --reload restarts on every change and each warm-up costs
+    # Gemini quota (free tier: 20 requests a day per model). `make stage` warms up once.
+    if os.environ.get("SPOTREALITY_WARMUP", "1") != "0":
+        threading.Thread(target=llm.warm_up, daemon=True, name="llm-warm-up").start()  # no key: instant no-op
     yield
 
 
