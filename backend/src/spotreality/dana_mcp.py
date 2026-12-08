@@ -13,7 +13,7 @@ import os
 import httpx
 from mcp.server.mcpserver import MCPServer
 
-from .tasks import ITEMS, NEVER
+from .catalogue import ITEMS, NEVER
 
 DANA_URL = os.environ.get("DANA_URL", "http://127.0.0.1:8001")
 APPROVAL_SCREEN = "http://localhost:5173/tasks.html"
@@ -46,8 +46,8 @@ def _call(method: str, path: str, **kw) -> dict:
 
 @mcp.tool()
 def list_personal_items() -> dict:
-    """The catalogue of Dana's personal data items that can be requested, and those never released to an agent."""
-    return {"items": {i: d for i, (_dom, d) in ITEMS.items()}, "never_released": NEVER}
+    """The catalogue of Dana's personal data items (id -> domain) that can be requested, and those never released to an agent."""
+    return {"items": dict(sorted(ITEMS.items())), "never_released": sorted(NEVER)}
 
 
 @mcp.tool()
@@ -57,7 +57,7 @@ def start_task(purpose: str, site_url: str) -> dict:
     needed for this purpose (built without seeing any personal data)."""
     t = _call("POST", "/agent/tasks", json={"purpose": purpose, "site_url": site_url})
     if "task_id" in t:
-        t = {k: t[k] for k in ("task_id", "expected", "expected_why", "status")}
+        t = {k: t[k] for k in ("task_id", "domain", "expected", "expected_why", "status")}
         t["next"] = "Read the site and call report_site_fields with every field it asks for (personal or not)."
     return t
 
@@ -76,8 +76,9 @@ def report_site_fields(task_id: str, fields: list[str]) -> dict:
 
 @mcp.tool()
 def get_approved_data(task_id: str) -> dict:
-    """Step 3. The data Dana approved for this task, released by the gateway. If she has not decided yet,
-    status is awaiting_dana: wait and ask again. Use only what is returned."""
+    """Step 3. The data Dana approved for this task, released by the gateway under the Biscuit mandate she signed
+    (at most 3 reads). If she has not decided yet, status is awaiting_dana: wait and ask again. Use only what is
+    returned, and only on the domain named in use_only_on."""
     return _call("GET", f"/agent/tasks/{task_id}/data")
 
 

@@ -357,6 +357,58 @@ class Gateway:
         self._step(rid, 5, "mandate_and_guard", "pass", "Dana signed an extended mandate for this item", item)
         return self._send(rid, {item: self._value(item)}, "", [], [], allowed=set(new.items))
 
+    def release_held(self, items: list[str], holder: str) -> dict:
+        """The holder of the mandate Dana signed (her own AI, on one site: tasks.py) reads items.
+
+        Same decision path as a request from the insurer, minus step 1 (the holder is Dana's own agent, not a
+        signed foreign sender): Biscuit signature (2), revocation and expiry (3), budget (4), OPA (5), values read
+        from the vault by code (6), leak scan (9), log (10). Fail closed on any error."""
+        rid = uuid.uuid4().hex[:12]
+        items = [i for i in dict.fromkeys(items) if isinstance(i, str) and catalogue.is_item(i)]
+        try:
+            return self._release_held(rid, items, holder)
+        except Exception:
+            return self._refuse_all(rid, self._last_step[0], self._last_step[1], "an error occurred: refused (fail closed)", items)
+
+    def _release_held(self, rid: str, items: list[str], holder: str) -> dict:
+        self._last_step = (2, "mandate_signature")
+        m = self.mandate
+        if m is None or m.revoked:
+            return self._refuse_all(rid, 2, "mandate_signature", "no active mandate signed by Dana", items)
+        token = {"biscuit": m.token}
+        signature = ports.verify_mandate(token, {})
+        if not signature.ok:
+            return self._refuse_all(rid, 2, "mandate_signature", signature.reason, items)
+        self._step(rid, 2, "mandate_signature", "pass", signature.reason)
+        inactive = mandate.authority().check_active(token, time.time())
+        if inactive:
+            return self._refuse_all(rid, 3, "revocation_and_expiry", inactive, items)
+        self._step(rid, 3, "revocation_and_expiry", "pass", "mandate active")
+        with self._lock:
+            refusal = _budget_problem(m, items)
+            if refusal is None:
+                m.used += 1
+                for item in set(items) & m.items:
+                    m.reads[item] = m.reads.get(item, 0) + 1
+        if refusal:
+            return self._refuse_all(rid, 4, "budget", refusal, items)
+        self._step(rid, 4, "budget", "pass", f"request {m.used} of {m.budget}")
+        granted = mandate.authority().granted(token, holder, time.time())
+        view = MandateView(m.purpose, holder, frozenset(granted), m.reserved_for_expert, m.revoked)
+        decisions = self.policy.decide(view, items)
+        passed, withheld, refused = [], [], []
+        for item in items:
+            d = decisions[item]
+            if d.verdict == "pass" and item not in granted:  # both the policy and the signed token must agree
+                d = ItemDecision("refuse", "not granted by the signed mandate", False)
+            (passed if d.verdict == "pass" else refused).append(item)
+            self._step(rid, 5, "mandate_and_guard", d.verdict, d.reason, item)
+        fields = {item: self._value(item) for item in passed}
+        self._step(rid, 6, "build_answer", "pass", f"{len(fields)} field(s) built from the vault, no LLM")
+        if self.mandate is not m or m.revoked or time.time() > m.expires_at:
+            return self._refuse_all(rid, 3, "revocation_and_expiry", "mandate revoked or replaced during the request", items)
+        return self._send(rid, fields, "", withheld, refused, allowed=set(granted))
+
     # --- Steps 9 and 10 ----------------------------------------------------------------
 
     def _send(self, rid: str, fields: dict, note_answer: str, withheld: list, refused: list, allowed: set,
@@ -577,8 +629,12 @@ def _leak_scan(answer: dict, vault: dict, allowed: set, known: str = "") -> list
     seen = _views([known]) if known else {"norm": "", "digits": ""}
     leaked = []
     allowed_values = [vault[i] for i in allowed if i in vault]
+    allowed_norms = [_norm(str(v)) for v in allowed_values if not isinstance(v, bool)]
     for item, value in vault.items():
         if item in allowed or value in allowed_values:  # an alias of an allowed item (same value) leaks nothing new
+            continue
+        # a value contained in an allowed one (a name inside the allowed e-mail address) reveals nothing more
+        if len(_norm(str(value))) >= 6 and any(_norm(str(value)) in a for a in allowed_norms):
             continue
         if any(needle in out[kind] and needle not in seen[kind] for kind, needle in _needles(value)):
             leaked.append(item)
