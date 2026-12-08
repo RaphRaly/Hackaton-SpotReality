@@ -16,7 +16,7 @@ type StampKind = "pass" | "block" | "wait";
 interface Stamp { item: string; kind: StampKind; reason: string }
 interface Decision { kind: "inspector" | "topic"; item: string; derived?: string; why: string; resolved?: "yes" | "no" }
 interface Turn {
-  id: string; n: number; source: "llm" | "fallback" | null; note: string; items: string[];
+  id: string; n: number; source: "llm" | "fallback" | "mcp" | null; client?: string; note: string; items: string[];
   stamps: Stamp[]; gate?: string; decisions: Decision[];
   answer?: { fields: Record<string, unknown>; note: string };
 }
@@ -38,14 +38,14 @@ const REASON_HE = { pass: "הפריט כלול במנדט שדנה חתמה על
 // One row per insurer turn, built from the gateway's real events.
 function turns(events: SrEvent[]): Turn[] {
   const out: Turn[] = [];
-  let plan: { source: "llm" | "fallback" } | null = null;
+  let plan: { source: "llm" | "fallback" | "mcp"; client?: string } | null = null;
   const byId = new Map<string, Turn>();
   const setStamp = (t: Turn, s: Stamp) => { t.stamps = [...t.stamps.filter(x => x.item !== s.item), s]; };
   for (const e of events) {
     const p = e.payload;
     if (e.type === "insurer.plan") plan = p;
     else if (e.type === "request.received") {
-      const t: Turn = { id: p.request_id, n: out.length + 1, source: plan?.source ?? null, note: p.note ?? "", items: p.items ?? [], stamps: [], decisions: [] };
+      const t: Turn = { id: p.request_id, n: out.length + 1, source: plan?.source ?? null, client: plan?.client, note: p.note ?? "", items: p.items ?? [], stamps: [], decisions: [] };
       plan = null; out.push(t); byId.set(t.id, t);
     } else {
       const t = byId.get(p.request_id);
@@ -170,7 +170,7 @@ export default function AgentsTalk() {
         {rows.map(t => <div className="tk-cols tk-row" key={t.id}>
           <div className="tk-side dana">
             {t.answer ? <div className="tk-bubble dana">
-              <p>{t.answer.note || (Object.keys(t.answer.fields).length ? "שלחתי את מה שהותר." : "אין לי מידע שדנה אישרה לשתף.")}</p>
+              <p dir="auto">{t.answer.note || (Object.keys(t.answer.fields).length ? "שלחתי את מה שהותר." : "אין לי מידע שדנה אישרה לשתף.")}</p>
               {Object.keys(t.answer.fields).length > 0 && <ul>{Object.entries(t.answer.fields).map(([k, v]) => <li key={k}>{fieldText(k, v)}</li>)}</ul>}
             </div> : <div className="tk-bubble dana ghost">{t.stamps.some(s => s.kind === "wait") ? "ממתין להחלטה של דנה…" : "…"}</div>}
             {t.decisions.filter(d => !d.resolved).map(d => <div className="tk-decide" key={d.kind + d.item}>
@@ -200,8 +200,8 @@ export default function AgentsTalk() {
           </div>
           <div className="tk-side ins">
             <div className="tk-bubble ins">
-              <small>סבב {t.n} · {t.source === "llm" ? "AI" : t.source === "fallback" ? "גיבוי" : "ידני"}</small>
-              <p>{t.note || "(בלי הודעה)"}</p>
+              <small>סבב {t.n} · {t.source === "mcp" ? <b className="tk-mcp" style={{ background: "#ede9fe", color: "#5b21b6", borderRadius: 6, padding: "1px 7px" }}>AI חיצוני · <bdi dir="ltr">{t.client || "MCP"}</bdi></b> : t.source === "llm" ? "AI" : t.source === "fallback" ? "גיבוי" : "ידני"}</small>
+              <p dir="auto">{t.note || "(בלי הודעה)"}</p>
               <small>מבקש: {t.items.length ? labelsHe(t.items) : "כלום"}</small>
             </div>
           </div>

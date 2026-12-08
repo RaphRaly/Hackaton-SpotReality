@@ -102,6 +102,7 @@ class RequestIn(BaseModel):
     preset: str | None = None
     items: list[str] = []
     note: str = ""
+    mcp_client: str | None = Field(default=None, max_length=60)  # set by the MCP server: an external AI is driving
 
 
 @app.get("/api/health")
@@ -132,6 +133,18 @@ def presets() -> dict:
     return {name: {"items": p["items"], "note": p["note"]} for name, p in PRESETS.items()}
 
 
+@app.get("/api/mcp/status")
+def mcp_status() -> dict:
+    """What the insurer can see of Dana's mandate: the token she signed for it (verified against her pinned key)."""
+    held = fetch_mandate()
+    if held is None:
+        return {"mandate": None}
+    src = mandate.authority_source(held["biscuit"], held["public_key"])
+    return {"mandate": {"items": sorted(set(re.findall(r'right\("([a-z]+\.[a-z0-9_]+)"\)', src))),
+                        "purpose": (re.search(r'purpose\("([^"]+)"\)', src) or [None, None])[1],
+                        "expires_at": (re.search(r'expires_at\(([^)]+)\)', src) or [None, None])[1]}}
+
+
 @app.post("/api/request")
 def send_request(body: RequestIn) -> dict:
     if body.trial_id and body.preset:
@@ -148,6 +161,10 @@ def send_request(body: RequestIn) -> dict:
         items, note = preset["items"], preset["note"]
     else:
         preset, items, note = {}, body.items, body.note
+        if body.mcp_client is not None:  # shown on #talk like an insurer.plan, badged as an external AI
+            bus.publish("insurer.plan", {"turn": 1, "source": "mcp", "client": re.sub(r"[^\w .@/-]", "", body.mcp_client)[:40] or "MCP",
+                                         "items": [i for i in items if isinstance(i, str) and ITEM_ID.fullmatch(i)][:20],
+                                         "note": note[:500]})
     return build_and_send(items, note, preset.get("module"), preset.get("sender", "insurer"),
                           preset.get("signer"), preset.get("mandate"), base)
 

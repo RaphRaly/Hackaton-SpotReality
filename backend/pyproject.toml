@@ -11,7 +11,11 @@ dependencies = [
     "wasmtime>=51.0.0",
     "biscuit-python>=0.4.0",
     "cryptography>=44",
+    "mcp<2",
 ]
+
+[project.scripts]
+ace-mcp = "spotreality.mcp_server:main"
 
 [dependency-groups]
 dev = ["pytest>=8.3"]

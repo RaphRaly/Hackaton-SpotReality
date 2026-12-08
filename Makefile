@@ -1,5 +1,5 @@
 # SpotReality: one command per need. Python 3.12 via uv, Node 24, OPA.
-.PHONY: install dev stage dana insurer dana-stage insurer-stage screens test test-backend test-policy policy-data build-screens
+.PHONY: mcp install dev stage dana insurer dana-stage insurer-stage screens test test-backend test-policy policy-data build-screens
 
 install:
 	cd backend && uv sync
@@ -24,6 +24,10 @@ dana-stage:
 
 insurer-stage:
 	cd backend && uv run uvicorn spotreality.insurer_app:app --host 127.0.0.1 --port 8002
+
+# ACE as an MCP server on stdio (for Claude Code / Claude Desktop / Cursor). See docs/mcp.md
+mcp:
+	cd backend && uv run python -m spotreality.mcp_server
 
 screens:
 	cd frontend && npm run dev

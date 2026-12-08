@@ -54,7 +54,7 @@ export function live(events: SrEvent[]): Live {
         break;
       case "request.received": {
         const asks = p.items.length ? `I need: ${labels(p.items)}.` : "(no items)";
-        const meta = plan ? `turn ${plan.turn} · ${plan.source === "llm" ? "Gemini" : "fallback: prepared request"}` : undefined;
+        const meta = plan ? `turn ${plan.turn} · ${plan.source === "llm" ? "Gemini" : plan.source === "mcp" ? "external AI (MCP)" : "fallback: prepared request"}` : undefined;
         plan = null;
         out.steps.push({ who: "them", text: p.note ? `${p.note} ${asks}` : asks, meta });
         break;
