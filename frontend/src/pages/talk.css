@@ -57,3 +57,8 @@
 
 /* Room for the dock: the last turn must stay readable above it. */
 .tk-stage { margin-bottom:150px; }
+
+.tk-purposes { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px; }
+.tk-purposes button { border:1px solid #bccfcb; background:#fff; border-radius:999px; padding:8px 16px; font-weight:600; color:#24494d; }
+.tk-purposes button[aria-pressed="true"] { background:#0b5d63; border-color:#0b5d63; color:#fff; }
+.tk-purposes button:disabled { opacity:.6; }
